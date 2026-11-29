@@ -135,10 +135,11 @@ public class ProductsController : Controller
     {
         var media = await _context.ProductMedias.FirstOrDefaultAsync(x => x.Id == id);
         if (media is null) return NotFound();
+        var productId = media.ProductId;
         await DeleteMediaAssetAsync(media);
         _context.ProductMedias.Remove(media);
         await _context.SaveChangesAsync();
-        return Redirect(Request.Headers.Referer.ToString());
+        return RedirectToAction(nameof(Edit), new { id = productId });
     }
 
     private void AddImageMedia(int productId, IEnumerable<StoredImage> images)
