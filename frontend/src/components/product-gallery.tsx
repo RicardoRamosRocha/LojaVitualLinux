@@ -2,7 +2,9 @@
 
 import { ChevronLeft, ChevronRight, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { getCloudinaryImageSrcSet, getCloudinaryImageUrl } from "@/lib/cloudinary-images";
 import { clampGalleryZoom, getGalleryIndex } from "@/lib/gallery-navigation";
+import { getProductImageStageStyle } from "@/lib/product-image-stage";
 
 type ProductGalleryProps = {
   images: string[];
@@ -20,9 +22,15 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const lastFocusedRef = useRef<HTMLElement | null>(null);
   const touchStartX = useRef<number | null>(null);
+  const mainTouchStartX = useRef<number | null>(null);
+  const mainTouchMoved = useRef(false);
+  const thumbRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const hasImages = images.length > 0;
   const activeImage = images[activeIndex];
+  const productImage = getCloudinaryImageUrl(activeImage, "product");
+  const productImageSrcSet = getCloudinaryImageSrcSet(activeImage, "product", [600, 900]);
+  const zoomImage = getCloudinaryImageUrl(activeImage, "zoom");
 
   function selectImage(index: number) {
     setActiveIndex(index);
@@ -45,6 +53,12 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
     setZoom(1);
     window.requestAnimationFrame(() => lastFocusedRef.current?.focus());
   }, []);
+
+  useEffect(() => {
+    if (images.length > 1) {
+      thumbRefs.current[activeIndex]?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+    }
+  }, [activeIndex, images.length]);
 
   useEffect(() => {
     if (!lightboxOpen) return;
@@ -99,6 +113,34 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
     moveImage(distance > 0 ? -1 : 1);
   }
 
+  function handleMainTouchStart(event: React.TouchEvent) {
+    mainTouchStartX.current = event.touches[0]?.clientX ?? null;
+    mainTouchMoved.current = false;
+  }
+
+  function handleMainTouchMove(event: React.TouchEvent) {
+    if (mainTouchStartX.current === null) return;
+    const distance = (event.touches[0]?.clientX ?? mainTouchStartX.current) - mainTouchStartX.current;
+    if (Math.abs(distance) > 10) mainTouchMoved.current = true;
+  }
+
+  function handleMainTouchEnd(event: React.TouchEvent) {
+    if (mainTouchStartX.current === null) return;
+    const distance = (event.changedTouches[0]?.clientX ?? mainTouchStartX.current) - mainTouchStartX.current;
+    mainTouchStartX.current = null;
+    if (Math.abs(distance) < 40) return;
+    mainTouchMoved.current = true;
+    moveImage(distance > 0 ? -1 : 1);
+  }
+
+  function handleMainClick() {
+    if (mainTouchMoved.current) {
+      mainTouchMoved.current = false;
+      return;
+    }
+    openLightbox();
+  }
+
   if (!hasImages) {
     return <div className="product-gallery__placeholder">Angel</div>;
   }
@@ -106,26 +148,41 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
   return (
     <div className="product-gallery">
       <button
-        className="product-gallery__main"
+        className="product-gallery__main product-image-stage"
+        style={getProductImageStageStyle(productImage)}
         type="button"
-        onClick={openLightbox}
+        onClick={handleMainClick}
+        onTouchStart={handleMainTouchStart}
+        onTouchMove={handleMainTouchMove}
+        onTouchEnd={handleMainTouchEnd}
         aria-label={`Ampliar imagem ${activeIndex + 1} de ${images.length}`}
       >
+        {images.length > 1 && (
+          <span className="product-gallery__position" aria-live="polite">
+            {activeIndex + 1} / {images.length}
+          </span>
+        )}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
+          key={activeImage}
           className="product-gallery__image"
-          src={activeImage}
+          src={productImage}
+          srcSet={productImageSrcSet}
+          sizes="(max-width: 700px) 100vw, (max-width: 1200px) 52vw, 600px"
           alt={imageAlt(productName, activeIndex)}
           loading="eager"
+          fetchPriority="high"
           decoding="async"
         />
-        <span className="product-gallery__expand-hint">Toque para ampliar</span>
       </button>
 
       {images.length > 1 && (
-        <div className="product-gallery__thumbs" aria-label="Miniaturas das imagens do produto">
+        <div className="product-gallery__thumbs" role="group" aria-label="Miniaturas das imagens do produto">
           {images.map((image, index) => (
             <button
+              ref={(element) => {
+                thumbRefs.current[index] = element;
+              }}
               className={`product-gallery__thumb ${index === activeIndex ? "is-active" : ""}`}
               type="button"
               key={image}
@@ -134,7 +191,14 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
               aria-current={index === activeIndex ? "true" : undefined}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={image} alt="" loading="lazy" decoding="async" />
+              <img
+                src={getCloudinaryImageUrl(image, "thumbnail")}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                width={120}
+                height={120}
+              />
             </button>
           ))}
         </div>
@@ -176,7 +240,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               className="product-lightbox__image"
-              src={activeImage}
+              src={zoomImage}
               alt={imageAlt(productName, activeIndex)}
               style={{ transform: `scale(${zoom})` }}
               draggable="false"

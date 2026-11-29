@@ -5,7 +5,13 @@ const nextConfig: NextConfig = {
   experimental: {
     useTypeScriptCli: false,
   },
-  allowedDevOrigins: ["berlin-capture-action-dictionary.trycloudflare.com"],
+  allowedDevOrigins:
+    process.env.NODE_ENV === "development"
+      ? [
+          "berlin-capture-action-dictionary.trycloudflare.com",
+          "192.168.1.20",
+        ]
+      : [],
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

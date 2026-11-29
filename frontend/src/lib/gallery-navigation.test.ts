@@ -15,3 +15,10 @@ test("trata galeria vazia e limita o zoom", () => {
   assert.equal(clampGalleryZoom(3), 2.5);
   assert.equal(clampGalleryZoom(1.25), 1.25);
 });
+
+test("mantém a navegação cíclica em galerias de 1, 2, 5 e 8 imagens", () => {
+  for (const count of [1, 2, 5, 8]) {
+    assert.equal(getGalleryIndex(0, count, -1), count === 1 ? 0 : count - 1);
+    assert.equal(getGalleryIndex(count - 1, count, 1), 0);
+  }
+});

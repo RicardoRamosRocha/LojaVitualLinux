@@ -49,7 +49,7 @@ export function AddToCartButton({ productId, stock }: { productId: number; stock
   return (
     <>
       <button className="cart-button cart-button--available" type="button" onClick={handleAdd} disabled={pending}>
-        {pending ? "Adicionando..." : "Adicionar ao carrinho"}
+        {pending ? "Adicionando..." : "Comprar agora"}
       </button>
       {added && (
         <p className="cart-feedback" role="status">

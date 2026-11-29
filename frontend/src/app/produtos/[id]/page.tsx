@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { getProduct, resolveMediaUrl } from "@/lib/api";
 import type { Product } from "@/lib/types";
 import { AddToCartButton } from "@/components/add-to-cart-button";
+import { HomeHeader } from "@/components/home-header";
 import { ProductGallery } from "@/components/product-gallery";
 
 type ProductPageProps = {
@@ -64,7 +65,7 @@ async function ProductDetailsContent({ params }: ProductPageProps) {
   if (result.unavailable || !result.product) {
     return (
       <main className="product-page product-page--message">
-        <Link className="back-link" href="/#colecao">← Voltar à coleção</Link>
+        <Link className="back-link" href="/colecao">← Voltar à coleção</Link>
         <div className="catalog-message">
           <span className="catalog-message__eyebrow">Conexão indisponível</span>
           <h1>Não conseguimos carregar este produto.</h1>
@@ -83,22 +84,27 @@ async function ProductDetailsContent({ params }: ProductPageProps) {
   return (
     <main className="product-page">
       <div className="product-page__inner">
-        <Link className="back-link" href="/#colecao">← Voltar à coleção</Link>
+        <Link className="back-link" href="/colecao">← Voltar à coleção</Link>
 
         <div className="product-detail">
           <ProductGallery images={images} productName={product.name} />
 
           <div className="product-detail__content">
-            <p className="eyebrow">{product.category?.name ?? "Coleção Angel"}</p>
-            <h1>{product.name}</h1>
-            <p className="product-detail__price">{currency.format(product.price)}</p>
-            <p className={`product-detail__availability ${!isAvailable ? "is-unavailable" : ""}`}>
-              <span aria-hidden="true" />
-              {!isAvailable ? "Esgotado" : isLowStock ? `Últimas ${product.stock} unidades` : `${product.stock} unidades disponíveis`}
-            </p>
+            <div className="product-detail__intro">
+              <p className="eyebrow">{product.category?.name ?? "Coleção Angel"}</p>
+              <h1>{product.name}</h1>
+              <p className="product-detail__price">{currency.format(product.price)}</p>
+              <p className={`product-detail__availability ${!isAvailable ? "is-unavailable" : ""}`}>
+                <span aria-hidden="true" />
+                {!isAvailable ? "Esgotado" : isLowStock ? `Últimas ${product.stock} unidades` : `${product.stock} unidades disponíveis`}
+              </p>
+            </div>
+
             {product.description && <p className="product-detail__description">{product.description}</p>}
 
-            <AddToCartButton productId={product.id} stock={product.stock} />
+            <div className="product-detail__purchase">
+              <AddToCartButton productId={product.id} stock={product.stock} />
+            </div>
 
             {videos.length > 0 && (
               <div className="product-videos">
@@ -120,8 +126,11 @@ async function ProductDetailsContent({ params }: ProductPageProps) {
 
 export default function ProductDetailsPage(props: ProductPageProps) {
   return (
-    <Suspense fallback={<ProductDetailsFallback />}>
-      <ProductDetailsContent {...props} />
-    </Suspense>
+    <>
+      <HomeHeader currentPath="/produtos/" />
+      <Suspense fallback={<ProductDetailsFallback />}>
+        <ProductDetailsContent {...props} />
+      </Suspense>
+    </>
   );
 }

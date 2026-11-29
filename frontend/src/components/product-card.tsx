@@ -1,4 +1,5 @@
 import { resolveMediaUrl } from "@/lib/api";
+import { getCloudinaryImageSrcSet, getCloudinaryImageUrl } from "@/lib/cloudinary-images";
 import type { Product } from "@/lib/types";
 import Link from "next/link";
 
@@ -13,6 +14,8 @@ function getProductImage(product: Product) {
 
 export function ProductCard({ product, showCategory = false }: { product: Product; showCategory?: boolean }) {
   const image = getProductImage(product);
+  const cardImage = image ? getCloudinaryImageUrl(image, "card") : null;
+  const cardImageSrcSet = image ? getCloudinaryImageSrcSet(image, "card", [300, 600]) : undefined;
   const isAvailable = product.stock > 0;
 
   return (
@@ -21,7 +24,15 @@ export function ProductCard({ product, showCategory = false }: { product: Produc
         <div className="product-card__image-wrap">
           {image ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img className="product-card__image" src={image} alt={product.name} />
+            <img
+              className="product-card__image"
+              src={cardImage ?? image}
+              srcSet={cardImageSrcSet}
+              sizes="(max-width: 700px) 150px, (max-width: 1100px) 30vw, 250px"
+              alt={product.name}
+              loading="lazy"
+              decoding="async"
+            />
           ) : (
             <div className="product-card__image-placeholder" aria-hidden="true">
               <span>Angel</span>
