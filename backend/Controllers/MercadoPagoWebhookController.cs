@@ -36,6 +36,10 @@ public sealed class MercadoPagoWebhookController : ControllerBase
         {
             return StatusCode(StatusCodes.Status503ServiceUnavailable);
         }
+        catch (HttpRequestException)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
 
         if (payment is null) return NotFound();
 

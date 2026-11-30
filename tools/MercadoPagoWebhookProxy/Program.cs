@@ -4,6 +4,15 @@ using MercadoPagoWebhookProxy;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var backendUrl = Environment.GetEnvironmentVariable("WEBHOOK_BACKEND_URL")
+    ?? "http://127.0.0.1:5268";
+if (!Uri.TryCreate(backendUrl, UriKind.Absolute, out var backendUri)
+    || backendUri.Scheme is not ("http" or "https")
+    || !IPAddress.IsLoopback(backendUri.Host is { } host && IPAddress.TryParse(host, out var address) ? address : IPAddress.None))
+{
+    throw new InvalidOperationException("WEBHOOK_BACKEND_URL deve apontar para um backend HTTP local.");
+}
+
 builder.WebHost.ConfigureKestrel(options =>
 {
     options.Limits.MaxRequestBodySize = WebhookProxyPolicy.MaxBodyBytes;
@@ -12,7 +21,7 @@ builder.WebHost.ConfigureKestrel(options =>
 
 builder.Services.AddHttpClient("backend", client =>
 {
-    client.BaseAddress = new Uri("http://127.0.0.1:5278");
+    client.BaseAddress = backendUri;
     client.Timeout = TimeSpan.FromSeconds(30);
 });
 

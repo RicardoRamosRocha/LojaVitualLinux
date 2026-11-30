@@ -2,6 +2,7 @@ using LojaVirtual.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
+using LojaVirtual.Services;
 
 namespace LojaVirtual.Controllers
 {
@@ -22,11 +23,16 @@ namespace LojaVirtual.Controllers
             ViewBag.TotalOrders = _context.Orders.Count();
             ViewBag.PendingOrders = _context.Orders.Count(order => order.Status == "Pendente");
             ViewBag.TotalCustomers = _context.Customers.Count();
-            ViewBag.RecentOrders = _context.Orders
+            var recentOrders = _context.Orders
                 .OrderByDescending(order => order.CreatedAt)
                 .Take(5)
                 .AsNoTracking()
                 .ToList();
+            foreach (var order in recentOrders)
+            {
+                order.CreatedAt = AdminDisplayTimeZone.ToBrasilia(order.CreatedAt);
+            }
+            ViewBag.RecentOrders = recentOrders;
             ViewBag.UnavailableProducts = _context.Products
                 .Where(product => !product.IsAvailable)
                 .OrderBy(product => product.Name)

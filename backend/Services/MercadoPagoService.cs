@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using LojaVirtual.Models;
 using LojaVirtual.Services;
 using Microsoft.Extensions.Logging;
@@ -17,15 +18,18 @@ public sealed class MercadoPagoService : IMercadoPagoService
     private readonly HttpClient _httpClient;
     private readonly IConfiguration _configuration;
     private readonly ILogger<MercadoPagoService>? _logger;
+    private readonly bool _isDevelopment;
 
     public MercadoPagoService(
         HttpClient httpClient,
         IConfiguration configuration,
-        ILogger<MercadoPagoService>? logger = null)
+        ILogger<MercadoPagoService>? logger = null,
+        IHostEnvironment? environment = null)
     {
         _httpClient = httpClient;
         _configuration = configuration;
         _logger = logger;
+        _isDevelopment = environment?.IsDevelopment() == true;
     }
 
     public async Task<MercadoPagoPreferenceResult> CreatePreferenceAsync(
@@ -34,8 +38,12 @@ public sealed class MercadoPagoService : IMercadoPagoService
         CancellationToken cancellationToken = default)
     {
         var accessToken = Required("MercadoPago:AccessToken");
-        var storefrontUrl = RequiredPublicHttpsUrl("Storefront:BaseUrl");
-        var notificationUrl = RequiredPublicHttpsUrl("MercadoPago:WebhookUrl");
+        var storefrontUrl = _isDevelopment
+            ? RequiredLocalUrl("Storefront:BaseUrl")
+            : RequiredPublicHttpsUrl("Storefront:BaseUrl");
+        var notificationUrl = _isDevelopment
+            ? OptionalLocalUrl("MercadoPago:WebhookUrl")
+            : RequiredPublicHttpsUrl("MercadoPago:WebhookUrl");
         var expirationMinutes = _configuration.GetValue("MercadoPago:PreferenceExpirationMinutes", 30);
         var startsAt = DateTimeOffset.UtcNow;
         var attemptExpiration = order.PaymentAttempts
@@ -71,27 +79,30 @@ public sealed class MercadoPagoService : IMercadoPagoService
             });
         }
 
-        var body = new
+        var body = new Dictionary<string, object?>
         {
-            items,
-            payer = new { email = order.Email },
-            external_reference = order.Id.ToString(CultureInfo.InvariantCulture),
-            notification_url = notificationUrl,
-            back_urls = new
+            ["items"] = items,
+            ["payer"] = new { email = order.Email },
+            ["external_reference"] = order.Id.ToString(CultureInfo.InvariantCulture),
+            ["back_urls"] = new
             {
                 success = $"{storefrontUrl}/checkout?orderId={order.Id}&returnStatus=success",
                 failure = $"{storefrontUrl}/checkout?orderId={order.Id}&returnStatus=failure",
                 pending = $"{storefrontUrl}/checkout?orderId={order.Id}&returnStatus=pending"
             },
-            auto_return = "approved",
-            expires = true,
-            expiration_date_from = FormatPreferenceDate(startsAt),
-            expiration_date_to = FormatPreferenceDate(expiresAt)
+            ["expires"] = true,
+            ["expiration_date_from"] = FormatPreferenceDate(startsAt),
+            ["expiration_date_to"] = FormatPreferenceDate(expiresAt)
         };
+        if (!_isDevelopment) body["auto_return"] = "approved";
+        if (!string.IsNullOrWhiteSpace(notificationUrl)) body["notification_url"] = notificationUrl;
 
         using var request = new HttpRequestMessage(HttpMethod.Post, $"{ApiBaseUrl}/checkout/preferences")
         {
-            Content = JsonContent.Create(body)
+            Content = JsonContent.Create(body, options: new JsonSerializerOptions(JsonSerializerDefaults.Web)
+            {
+                DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+            })
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
         request.Headers.Add(
@@ -253,6 +264,22 @@ public sealed class MercadoPagoService : IMercadoPagoService
         }
 
         return value;
+    }
+
+    private string RequiredLocalUrl(string key)
+    {
+        var value = RequiredUrl(key);
+        var uri = new Uri(value);
+        if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
+            throw new MercadoPagoException($"Configuração inválida: {key}.");
+        return value;
+    }
+
+    private string? OptionalLocalUrl(string key)
+    {
+        var value = _configuration[key];
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        return RequiredLocalUrl(key);
     }
 
     private static MercadoPagoApiError ParseApiError(string responseBody)

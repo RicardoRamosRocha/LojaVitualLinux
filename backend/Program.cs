@@ -130,7 +130,13 @@ builder.Services.AddHealthChecks();
 
 builder.Services.AddHttpClient<
     IMercadoPagoService,
-    MercadoPagoService>();
+    MercadoPagoService>()
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+    {
+        // Local development must not inherit stale machine proxy settings.
+        // Production keeps the platform's default network behavior.
+        UseProxy = !builder.Environment.IsDevelopment()
+    });
 builder.Services.Configure<ShippingOptions>(builder.Configuration.GetSection("Shipping"));
 builder.Services.AddHttpClient<IShippingQuoteService, MelhorEnvioQuoteService>(client =>
 {
@@ -272,6 +278,41 @@ if (args.Any(argument => string.Equals(argument, "--provision-admin", StringComp
     await using var scope = app.Services.CreateAsyncScope();
     var provisioner = scope.ServiceProvider.GetRequiredService<AdminProvisioningService>();
     await provisioner.RunInteractiveAsync();
+    return;
+}
+
+if (args.Any(argument => string.Equals(argument, "--reset-admin-password", StringComparison.OrdinalIgnoreCase)))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var provisioner = scope.ServiceProvider.GetRequiredService<AdminProvisioningService>();
+    await provisioner.ResetAdminPasswordInteractiveAsync();
+    return;
+}
+
+var reconcilePaymentArgumentIndex = Array.FindIndex(
+    args,
+    argument => string.Equals(argument, "--reconcile-payment", StringComparison.OrdinalIgnoreCase));
+if (reconcilePaymentArgumentIndex >= 0)
+{
+    var paymentIdIndex = reconcilePaymentArgumentIndex + 1;
+    if (paymentIdIndex >= args.Length || string.IsNullOrWhiteSpace(args[paymentIdIndex]))
+    {
+        throw new InvalidOperationException("Informe o ID do pagamento após --reconcile-payment.");
+    }
+
+    await using var scope = app.Services.CreateAsyncScope();
+    var mercadoPago = scope.ServiceProvider.GetRequiredService<IMercadoPagoService>();
+    var payments = scope.ServiceProvider.GetRequiredService<OrderPaymentService>();
+    var payment = await mercadoPago.GetPaymentAsync(args[paymentIdIndex]);
+    if (payment is null)
+    {
+        throw new InvalidOperationException("O pagamento informado não foi encontrado no Mercado Pago.");
+    }
+
+    var result = await payments.ProcessPaymentResultAsync(payment);
+    Console.WriteLine(
+        $"Reconciliação concluída: payment={payment.PaymentId}; status={payment.Status}; "
+        + $"external_reference={payment.ExternalReference}; resultado={result}.");
     return;
 }
 

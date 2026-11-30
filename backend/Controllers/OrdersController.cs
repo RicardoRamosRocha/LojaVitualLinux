@@ -29,11 +29,16 @@ namespace LojaVirtual.Controllers
         // GET: Orders
         public async Task<IActionResult> Index()
         {
-            return View(await _context.Orders
+            var orders = await _context.Orders
                 .Include(order => order.PaymentAttempts)
                 .AsNoTracking()
                 .OrderByDescending(order => order.CreatedAt)
-                .ToListAsync());
+                .ToListAsync();
+            foreach (var order in orders)
+            {
+                order.CreatedAt = AdminDisplayTimeZone.ToBrasilia(order.CreatedAt);
+            }
+            return View(orders);
         }
 
         // GET: Orders/Details/5
@@ -54,6 +59,7 @@ namespace LojaVirtual.Controllers
                 return NotFound();
             }
 
+            order.CreatedAt = AdminDisplayTimeZone.ToBrasilia(order.CreatedAt);
             return View(order);
         }
 

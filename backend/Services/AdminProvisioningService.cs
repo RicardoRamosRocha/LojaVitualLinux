@@ -69,6 +69,44 @@ public sealed class AdminProvisioningService
         Console.WriteLine("Administrador criado e associado explicitamente à role Admin.");
     }
 
+    public async Task ResetAdminPasswordInteractiveAsync()
+    {
+        if (!Environment.UserInteractive)
+        {
+            throw new InvalidOperationException("A redefinição exige um terminal interativo.");
+        }
+
+        Console.Write("E-mail do administrador: ");
+        var email = Console.ReadLine()?.Trim();
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            throw new InvalidOperationException("O e-mail é obrigatório.");
+        }
+
+        var user = await _userManager.FindByEmailAsync(email);
+        if (user is null || !await _userManager.IsInRoleAsync(user, "Admin"))
+        {
+            throw new InvalidOperationException("O usuário informado não é um administrador local existente.");
+        }
+
+        Console.Write("Nova senha (não será exibida): ");
+        var password = ReadSecret();
+        Console.WriteLine();
+
+        var token = await _userManager.GeneratePasswordResetTokenAsync(user);
+        var result = await _userManager.ResetPasswordAsync(user, token, password);
+        EnsureSucceeded(result, "Não foi possível redefinir a senha do administrador.");
+
+        if (user.LockoutEnd is not null || user.AccessFailedCount != 0)
+        {
+            user.LockoutEnd = null;
+            user.AccessFailedCount = 0;
+            await _userManager.UpdateAsync(user);
+        }
+
+        Console.WriteLine("Senha do administrador redefinida localmente.");
+    }
+
     private static string ReadSecret()
     {
         var chars = new List<char>();

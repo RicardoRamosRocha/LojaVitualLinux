@@ -69,6 +69,7 @@ function formatOrderError(error: unknown) {
     if (error.code === "invalid_cart") return "Algum produto ficou sem estoque. Revise o carrinho.";
     return "O estoque mudou enquanto preparávamos o pedido. Revise o carrinho e tente novamente.";
   }
+  if (error.code === "payment_unavailable") return "O pedido foi registrado, mas o pagamento está temporariamente indisponível. Tente novamente mais tarde.";
   if (error.status >= 500) return "O servidor não conseguiu preparar o pedido. Tente novamente em instantes.";
   return error.message;
 }

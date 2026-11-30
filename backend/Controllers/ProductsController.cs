@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace LojaVirtual.Controllers;
 
@@ -19,13 +20,13 @@ public class ProductsController : Controller
     private readonly CloudinaryOptions _cloudinaryOptions;
     private readonly ILogger<ProductsController> _logger;
 
-    public ProductsController(AppDbContext context, IWebHostEnvironment environment, ProductImageService images, IOptions<CloudinaryOptions> cloudinaryOptions, ILogger<ProductsController> logger)
+    public ProductsController(AppDbContext context, IWebHostEnvironment environment, ProductImageService images, IOptions<CloudinaryOptions> cloudinaryOptions, ILogger<ProductsController>? logger = null)
     {
         _context = context;
         _environment = environment;
         _images = images;
         _cloudinaryOptions = cloudinaryOptions.Value;
-        _logger = logger;
+        _logger = logger ?? NullLogger<ProductsController>.Instance;
     }
 
     public async Task<IActionResult> Index() => View(await _context.Products.Include(p => p.ProductMedias).ToListAsync());

@@ -7,6 +7,7 @@ using LojaVirtual.Data;
 using LojaVirtual.Extensions;
 using LojaVirtual.Models;
 using LojaVirtual.Services;
+using LojaVirtual.Web.Services;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -198,6 +199,11 @@ public sealed class ApiOrdersController : ControllerBase
         {
             return Conflict(ApiOrderError.PaymentUnavailable(exception.Code, exception.Message));
         }
+        catch (MercadoPagoException exception)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                ApiOrderError.PaymentUnavailable("payment_unavailable", exception.Message));
+        }
     }
 
     [HttpPost]
@@ -243,6 +249,11 @@ public sealed class ApiOrdersController : ControllerBase
             catch (PaymentEligibilityException exception)
             {
                 return Conflict(ApiOrderError.PaymentUnavailable(exception.Code, exception.Message));
+            }
+            catch (MercadoPagoException exception)
+            {
+                return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                    ApiOrderError.PaymentUnavailable("payment_unavailable", exception.Message));
             }
         }
 
@@ -383,6 +394,11 @@ public sealed class ApiOrdersController : ControllerBase
                 {
                     return Conflict(ApiOrderError.PaymentUnavailable(exception.Code, exception.Message));
                 }
+                catch (MercadoPagoException exception)
+                {
+                    return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                        ApiOrderError.PaymentUnavailable("payment_unavailable", exception.Message));
+                }
             }
 
             return Conflict(ApiOrderError.IdempotencyConflict());
@@ -398,6 +414,11 @@ public sealed class ApiOrdersController : ControllerBase
         catch (PaymentEligibilityException exception)
         {
             return Conflict(ApiOrderError.PaymentUnavailable(exception.Code, exception.Message));
+        }
+        catch (MercadoPagoException exception)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                ApiOrderError.PaymentUnavailable("payment_unavailable", exception.Message));
         }
     }
 

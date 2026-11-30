@@ -222,6 +222,38 @@ public sealed class PaymentFlowTests
     }
 
     [Fact]
+    public async Task Payment_provider_failure_returns_service_unavailable_without_throwing()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var context = CreateContext(connection);
+        var order = SeedOrder(context, stock: 5, quantity: 1);
+        context.OrderPaymentAttempts.RemoveRange(order.PaymentAttempts);
+        await context.SaveChangesAsync();
+        var controller = new LojaVirtual.Controllers.ApiOrdersController(
+            context,
+            null!,
+            new FakeOrderAccessService(order.Id),
+            new OrderPaymentService(context, new FailingProviderMercadoPagoService(), TestConfiguration()),
+            null!,
+            null!)
+        {
+            ControllerContext = new Microsoft.AspNetCore.Mvc.ControllerContext
+            {
+                HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext()
+            }
+        };
+
+        var result = await controller.ResumePayment(order.Id, CancellationToken.None);
+        var response = Assert.IsType<Microsoft.AspNetCore.Mvc.ObjectResult>(result.Result);
+        var body = Assert.IsType<LojaVirtual.Controllers.ApiOrderError>(response.Value);
+
+        Assert.Equal(503, response.StatusCode);
+        Assert.Equal("payment_unavailable", body.Code);
+        Assert.Single(await context.OrderPaymentAttempts.ToListAsync());
+    }
+
+    [Fact]
     public async Task External_failure_keeps_intent_for_a_same_key_retry()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
@@ -483,6 +515,15 @@ public sealed class PaymentFlowTests
             if (Keys.Count == 1) throw new InvalidOperationException("simulated external failure");
             return Task.FromResult(new MercadoPagoPreferenceResult("pref-retry", "https://example.com/retry"));
         }
+    }
+
+    private sealed class FailingProviderMercadoPagoService : FakeMercadoPagoService
+    {
+        public override Task<MercadoPagoPreferenceResult> CreatePreferenceAsync(
+            Order order,
+            string? idempotencyKey = null,
+            CancellationToken cancellationToken = default) =>
+            Task.FromException<MercadoPagoPreferenceResult>(new MercadoPagoException("provider unavailable"));
     }
 
     private sealed class FakeOrderAccessService(int orderId) : IOrderAccessCredentialService

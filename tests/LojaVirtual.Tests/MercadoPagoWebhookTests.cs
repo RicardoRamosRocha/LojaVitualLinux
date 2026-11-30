@@ -8,12 +8,32 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using System.Security.Cryptography;
+using System.Text;
 using Xunit;
 
 namespace LojaVirtual.Tests;
 
 public sealed class MercadoPagoWebhookTests
 {
+    [Fact]
+    public void MercadoPago_signature_accepts_valid_manifest_and_rejects_tampering()
+    {
+        var configuration = new ConfigurationManager();
+        configuration["MercadoPago:WebhookSecret"] = "test-webhook-secret";
+        var service = new MercadoPagoService(new HttpClient(), configuration);
+        var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString();
+        var dataId = "191437628685";
+        var requestId = "request-1";
+        var manifest = $"id:{dataId};request-id:{requestId};ts:{timestamp};";
+        var digest = Convert.ToHexString(HMACSHA256.HashData(
+            Encoding.UTF8.GetBytes("test-webhook-secret"),
+            Encoding.UTF8.GetBytes(manifest))).ToLowerInvariant();
+
+        Assert.True(service.IsValidWebhookSignature($"ts={timestamp},v1={digest}", requestId, dataId));
+        Assert.False(service.IsValidWebhookSignature($"ts={timestamp},v1={digest}", requestId, "tampered"));
+    }
+
     [Fact]
     public async Task Webhook_returns_ok_for_duplicate_event_without_changing_stock()
     {
@@ -49,6 +69,17 @@ public sealed class MercadoPagoWebhookTests
     {
         await using var database = await TestDatabase.CreateAsync();
         var controller = CreateController(new FakeMercadoPagoService(new MercadoPagoException("temporary provider failure")), database.Context);
+
+        var result = await controller.Webhook("payment-1", CancellationToken.None);
+
+        Assert.Equal(StatusCodes.Status503ServiceUnavailable, Assert.IsType<StatusCodeResult>(result).StatusCode);
+    }
+
+    [Fact]
+    public async Task Webhook_returns_service_unavailable_when_payment_lookup_has_network_failure()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var controller = CreateController(new FakeMercadoPagoService(new HttpRequestException("network failure")), database.Context);
 
         var result = await controller.Webhook("payment-1", CancellationToken.None);
 
@@ -136,10 +167,10 @@ public sealed class MercadoPagoWebhookTests
     private sealed class FakeMercadoPagoService : IMercadoPagoService
     {
         private readonly MercadoPagoPaymentResult? _payment;
-        private readonly MercadoPagoException? _exception;
+        private readonly Exception? _exception;
 
         public FakeMercadoPagoService(MercadoPagoPaymentResult payment) => _payment = payment;
-        public FakeMercadoPagoService(MercadoPagoException exception) => _exception = exception;
+        public FakeMercadoPagoService(Exception exception) => _exception = exception;
 
         public Task<MercadoPagoPreferenceResult> CreatePreferenceAsync(Order order, string? idempotencyKey = null, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
