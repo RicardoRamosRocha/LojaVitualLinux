@@ -31,7 +31,6 @@ public sealed class OrderCancellationService : IOrderCancellationService
         var order = await _context.Orders
             .Include(item => item.Items)
             .Include(item => item.PaymentAttempts)
-            .Include(item => item.StockReservations)
             .SingleOrDefaultAsync(item => item.Id == orderId, cancellationToken)
             ?? throw new OrderCancellationException("order_not_found", "O pedido não foi encontrado.", 404);
 
@@ -127,7 +126,6 @@ public sealed class OrderCancellationService : IOrderCancellationService
             attempt.UpdatedAtUtc = DateTime.UtcNow;
         }
 
-        OrderPaymentService.ReleaseReservations(order);
         order.Status = OrderStatusWorkflow.Cancelled;
         await _context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

@@ -78,8 +78,7 @@ async function ProductDetailsContent({ params }: ProductPageProps) {
   const product = result.product;
   const images = getImages(product);
   const videos = getVideos(product);
-  const isAvailable = product.stock > 0;
-  const isLowStock = product.stock > 0 && product.stock <= 5;
+  const isAvailable = product.isAvailable;
 
   return (
     <main className="product-page">
@@ -96,14 +95,14 @@ async function ProductDetailsContent({ params }: ProductPageProps) {
               <p className="product-detail__price">{currency.format(product.price)}</p>
               <p className={`product-detail__availability ${!isAvailable ? "is-unavailable" : ""}`}>
                 <span aria-hidden="true" />
-                {!isAvailable ? "Esgotado" : isLowStock ? `Últimas ${product.stock} unidades` : `${product.stock} unidades disponíveis`}
+                {!isAvailable ? "Indisponível" : "Disponível para encomenda"}
               </p>
             </div>
 
             {product.description && <p className="product-detail__description">{product.description}</p>}
 
             <div className="product-detail__purchase">
-              <AddToCartButton productId={product.id} stock={product.stock} />
+              <AddToCartButton productId={product.id} isAvailable={product.isAvailable} />
             </div>
 
             {videos.length > 0 && (

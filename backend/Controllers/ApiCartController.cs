@@ -62,12 +62,9 @@ public sealed class ApiCartController : ControllerBase
         var cart = ReadCart();
         var item = cart.FirstOrDefault(x => x.ProductId == request.ProductId);
         var resultingQuantity = (item?.Quantity ?? 0) + request.Quantity;
-
-        if (resultingQuantity > product.Stock)
+        if (resultingQuantity > MaxQuantity)
         {
-            return Conflict(CartErrorResponse.InsufficientStock(
-                request.ProductId,
-                product.Stock));
+            return BadRequest(CartErrorResponse.InvalidQuantity(request.ProductId));
         }
 
         if (item is null)
@@ -102,13 +99,6 @@ public sealed class ApiCartController : ControllerBase
         if (product is null)
         {
             return NotFound(CartErrorResponse.ProductNotAvailable(productId));
-        }
-
-        if (request.Quantity > product.Stock)
-        {
-            return Conflict(CartErrorResponse.InsufficientStock(
-                productId,
-                product.Stock));
         }
 
         var cart = ReadCart();
@@ -164,27 +154,14 @@ public sealed class ApiCartController : ControllerBase
                 Id = product.Id,
                 Name = product.Name,
                 Price = product.Price,
-                Stock = product.Stock,
                 IsActive = product.IsActive,
+                IsAvailable = product.IsAvailable,
                 ImageUrl = product.ProductMedias
                     .Where(media => media.Type == "image")
                     .Select(media => media.Url)
                     .FirstOrDefault()
             })
             .ToDictionaryAsync(product => product.Id);
-
-        var reservedQuantities = await _context.StockReservations
-            .Where(reservation => reservation.Status == "Reservada" &&
-                                  reservation.ExpiresAt > DateTime.Now &&
-                                  productIds.Contains(reservation.ProductId))
-            .GroupBy(reservation => reservation.ProductId)
-            .Select(group => new { ProductId = group.Key, Quantity = group.Sum(item => item.Quantity) })
-            .ToDictionaryAsync(item => item.ProductId, item => item.Quantity);
-
-        foreach (var product in products.Values)
-        {
-            product.Stock = Math.Max(0, product.Stock - reservedQuantities.GetValueOrDefault(product.Id));
-        }
 
         var items = new List<ApiCartItemResponse>();
         var changed = false;
@@ -193,13 +170,13 @@ public sealed class ApiCartController : ControllerBase
         {
             if (!products.TryGetValue(sessionItem.ProductId, out var product) ||
                 !product.IsActive ||
-                product.Stock <= 0)
+                !product.IsAvailable)
             {
                 changed = true;
                 continue;
             }
 
-            var quantity = Math.Min(sessionItem.Quantity, product.Stock);
+            var quantity = Math.Min(sessionItem.Quantity, MaxQuantity);
             if (quantity < 1)
             {
                 changed = true;
@@ -219,7 +196,7 @@ public sealed class ApiCartController : ControllerBase
                 UnitPrice = product.Price,
                 Subtotal = product.Price * quantity,
                 ImageUrl = product.ImageUrl,
-                AvailableStock = product.Stock
+                IsAvailable = product.IsAvailable
             });
         }
 
@@ -241,8 +218,8 @@ public sealed class ApiCartController : ControllerBase
                 Id = product.Id,
                 Name = product.Name,
                 Price = product.Price,
-                Stock = product.Stock,
                 IsActive = product.IsActive,
+                IsAvailable = product.IsAvailable,
                 ImageUrl = product.ProductMedias
                     .Where(media => media.Type == "image")
                     .Select(media => media.Url)
@@ -255,13 +232,6 @@ public sealed class ApiCartController : ControllerBase
             return null;
         }
 
-        var reservedQuantity = await _context.StockReservations
-            .Where(reservation => reservation.ProductId == productId &&
-                                  reservation.Status == "Reservada" &&
-                                  reservation.ExpiresAt > DateTime.Now)
-            .SumAsync(reservation => (int?)reservation.Quantity) ?? 0;
-
-        product.Stock = Math.Max(0, product.Stock - reservedQuantity);
         return product;
     }
 
@@ -299,6 +269,7 @@ public sealed class ApiCartController : ControllerBase
         public decimal Price { get; set; }
         public int Stock { get; set; }
         public bool IsActive { get; set; }
+        public bool IsAvailable { get; set; }
         public string? ImageUrl { get; set; }
     }
 }
@@ -334,7 +305,7 @@ public sealed class ApiCartItemResponse
     public decimal UnitPrice { get; set; }
     public decimal Subtotal { get; set; }
     public string? ImageUrl { get; set; }
-    public int AvailableStock { get; set; }
+    public bool IsAvailable { get; set; }
 }
 
 public sealed class CartErrorResponse

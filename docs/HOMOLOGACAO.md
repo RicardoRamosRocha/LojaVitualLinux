@@ -12,7 +12,7 @@ ambiente quando não existe uma sobrescrita explícita do ASP.NET Core.
 Variáveis necessárias:
 
 - `ASPNETCORE_ENVIRONMENT`: `Staging`.
-- `ConnectionStrings__DefaultConnection`: connection string do MySQL de homologação.
+- `ConnectionStrings__DefaultConnection`: connection string do PostgreSQL de homologação.
 - `MercadoPago__AccessToken`: credencial de teste do Mercado Pago.
 - `MercadoPago__WebhookSecret`: segredo configurado para validar o webhook.
 - `MercadoPago__WebhookUrl`: URL HTTPS pública do endpoint `/api/payments/mercadopago/webhook`.
@@ -87,10 +87,9 @@ Opcionalmente, para recuperação de pedido por e-mail:
 Credenciais devem ser configuradas no gerenciador de environment variables do
 Render. Não devem ser colocadas em `appsettings.json`, no Git ou em logs.
 
-Para o MySQL Aiven, a connection string deve usar TLS com validação da CA, por
-exemplo com os parâmetros `SslMode=VerifyCA` e `SslCa=<caminho-do-arquivo-ca>`.
-O arquivo CA deve ser fornecido como secret file do ambiente, ou por outro
-mecanismo seguro equivalente. Não usar `SslMode=None` em Staging ou produção.
+Para o PostgreSQL/Neon, use a connection string fornecida pelo provedor com SSL
+habilitado. A connection string deve ser fornecida somente como variável protegida
+do ambiente. Não usar conexão sem TLS em Staging ou produção.
 
 ## Frontend na Vercel
 
@@ -103,11 +102,12 @@ Variável necessária:
 
 O valor local de `.env.local` não deve ser reutilizado em homologação.
 
-## MySQL
+## PostgreSQL
 
-O banco de homologação deve ser um banco MySQL separado do banco local e de
+O banco de homologação deve ser um banco PostgreSQL separado do banco local e de
 qualquer banco de produção. A connection string deve ser fornecida somente ao
-Render por variável de ambiente.
+Render por variável de ambiente. O banco Aiven/MySQL legado permanece preservado,
+mas não faz parte do conjunto ativo de migrations.
 
 As migrations devem ser aplicadas em uma etapa operacional autorizada, depois
 de revisar o banco-alvo. Esta documentação não autoriza nem executa migrations.

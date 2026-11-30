@@ -27,9 +27,9 @@ namespace LojaVirtual.Controllers
                 .Take(5)
                 .AsNoTracking()
                 .ToList();
-            ViewBag.LowStockProducts = _context.Products
-                .Where(product => product.Stock <= 2)
-                .OrderBy(product => product.Stock)
+            ViewBag.UnavailableProducts = _context.Products
+                .Where(product => !product.IsAvailable)
+                .OrderBy(product => product.Name)
                 .ThenBy(product => product.Name)
                 .Take(5)
                 .AsNoTracking()

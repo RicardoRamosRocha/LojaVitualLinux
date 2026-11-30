@@ -12,12 +12,12 @@ namespace LojaVirtual.Tests;
 public sealed class ReliabilityTests
 {
     [Fact]
-    public async Task MySql_distributed_cache_preserves_values_and_isolates_keys()
+    public async Task Postgres_distributed_cache_preserves_values_and_isolates_keys()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
         await using var context = CreateContext(connection);
-        var cache = new MySqlDistributedCache(new TestContextFactory(() => CreateContext(connection)));
+        var cache = new PostgresDistributedCache(new TestContextFactory(() => CreateContext(connection)));
 
         await cache.SetAsync("session-a", [1, 2, 3], new DistributedCacheEntryOptions
         {
@@ -34,12 +34,12 @@ public sealed class ReliabilityTests
     }
 
     [Fact]
-    public async Task MySql_distributed_cache_discards_expired_values()
+    public async Task Postgres_distributed_cache_discards_expired_values()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
         await using var context = CreateContext(connection);
-        var cache = new MySqlDistributedCache(new TestContextFactory(() => CreateContext(connection)));
+        var cache = new PostgresDistributedCache(new TestContextFactory(() => CreateContext(connection)));
 
         await cache.SetAsync("expired", [1], new DistributedCacheEntryOptions
         {
@@ -55,7 +55,7 @@ public sealed class ReliabilityTests
         await using var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
         await using var context = CreateContext(connection);
-        var cache = new MySqlDistributedCache(new TestContextFactory(() => CreateContext(connection)));
+        var cache = new PostgresDistributedCache(new TestContextFactory(() => CreateContext(connection)));
         var absoluteExpiration = DateTimeOffset.UtcNow.AddMinutes(1);
 
         await cache.SetAsync("bounded", [1], new DistributedCacheEntryOptions

@@ -34,8 +34,8 @@ export function CartView() {
     return result.csrfToken;
   }
 
-  async function changeQuantity(productId: number, quantity: number, availableStock: number) {
-    if (quantity < 1 || quantity > availableStock) return;
+  async function changeQuantity(productId: number, quantity: number) {
+    if (quantity < 1 || quantity > 1000) return;
 
     setPendingId(productId);
     setError(null);
@@ -107,9 +107,9 @@ export function CartView() {
                     <div className="cart-item__actions">
                       <div className="quantity-control" aria-label={`Quantidade de ${item.name}`}>
                         <span className="quantity-control__label">Qtd.</span>
-                        <button className="quantity-control__button" type="button" onClick={() => changeQuantity(item.productId, item.quantity - 1, item.availableStock)} disabled={busy || item.quantity <= 1} aria-label={`Diminuir quantidade de ${item.name}`}>−</button>
+                        <button className="quantity-control__button" type="button" onClick={() => changeQuantity(item.productId, item.quantity - 1)} disabled={busy || item.quantity <= 1} aria-label={`Diminuir quantidade de ${item.name}`}>−</button>
                         <span className="quantity-control__value" aria-live="polite">{busy ? "…" : item.quantity}</span>
-                        <button className="quantity-control__button" type="button" onClick={() => changeQuantity(item.productId, item.quantity + 1, item.availableStock)} disabled={busy || item.quantity >= item.availableStock} aria-label={`Aumentar quantidade de ${item.name}`}>+</button>
+                        <button className="quantity-control__button" type="button" onClick={() => changeQuantity(item.productId, item.quantity + 1)} disabled={busy || item.quantity >= 1000} aria-label={`Aumentar quantidade de ${item.name}`}>+</button>
                       </div>
                       <button className="remove-button" type="button" onClick={() => remove(item.productId)} disabled={busy}>Remover</button>
                     </div>

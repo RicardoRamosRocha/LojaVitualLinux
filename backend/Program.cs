@@ -36,10 +36,7 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
         builder.Configuration.GetConnectionString("DefaultConnection")));*/
 
 builder.Services.AddDbContextFactory<AppDbContext>(options =>
-    options.UseMySql(
-        connectionString,
-        ServerVersion.Parse("8.0.0-mysql")
-    ));
+    options.UseNpgsql(connectionString));
 
 builder.Services
     .AddIdentityCore<ApplicationUser>(options =>
@@ -172,7 +169,7 @@ builder.Services.AddScoped<OrderPaymentService>();
 builder.Services.AddScoped<IOrderCancellationService, OrderCancellationService>();
 builder.Services.AddScoped<IOrderRecoveryService, OrderRecoveryService>();
 builder.Services.AddSingleton<OrderRecoveryRateLimiter>();
-builder.Services.AddSingleton<Microsoft.Extensions.Caching.Distributed.IDistributedCache, MySqlDistributedCache>();
+builder.Services.AddSingleton<Microsoft.Extensions.Caching.Distributed.IDistributedCache, PostgresDistributedCache>();
 
 builder.Services.AddRateLimiter(options =>
 {

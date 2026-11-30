@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace LojaVirtual.Models
 {
@@ -14,6 +15,26 @@ namespace LojaVirtual.Models
         [DisplayFormat(DataFormatString = "{0:F2}")]
         public decimal Price { get; set; }
 
+        public string? SupplierReference { get; set; }
+
+        public string? Barcode { get; set; }
+
+        public string? SupplierName { get; set; }
+
+        [DisplayFormat(DataFormatString = "{0:F2}")]
+        public decimal SupplierReferencePrice { get; set; }
+
+        public bool IsAvailable { get; set; } = true;
+
+        [NotMapped]
+        public decimal CalculatedCommercialCost => Math.Round(SupplierReferencePrice * 0.70m, 2, MidpointRounding.AwayFromZero);
+
+        [NotMapped]
+        public decimal GrossMargin => Math.Round(Price - CalculatedCommercialCost, 2, MidpointRounding.AwayFromZero);
+
+        [NotMapped]
+        public decimal GrossMarginPercentage => Price <= 0 ? 0 : Math.Round(GrossMargin / Price * 100m, 2, MidpointRounding.AwayFromZero);
+
         public int Stock { get; set; }
 
         public bool IsActive { get; set; } = true;
@@ -24,7 +45,7 @@ namespace LojaVirtual.Models
 
         public bool IsBestSeller { get; set; } = false;
 
-        public DateTime CreatedAt { get; set; } = DateTime.Now;
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
         // COMPATIBILIDADE TEMPORÁRIA
         public string? ImageUrl { get; set; }

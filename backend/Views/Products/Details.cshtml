@@ -115,8 +115,8 @@
                 <dd>@(Model.Category?.Name ?? "Sem categoria")</dd>
             </div>
             <div>
-                <dt>Estoque</dt>
-                <dd class="@(Model.Stock > 0 ? "text-success" : "text-danger")">@Model.Stock unidade(s)</dd>
+                <dt>Disponibilidade</dt>
+                <dd class="@(Model.IsAvailable ? "text-success" : "text-danger")">@(Model.IsAvailable ? "DisponÃ­vel para venda" : "IndisponÃ­vel")</dd>
             </div>
         </dl>
 

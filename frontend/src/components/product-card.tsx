@@ -16,7 +16,7 @@ export function ProductCard({ product, showCategory = false }: { product: Produc
   const image = getProductImage(product);
   const cardImage = image ? getCloudinaryImageUrl(image, "card") : null;
   const cardImageSrcSet = image ? getCloudinaryImageSrcSet(image, "card", [300, 600]) : undefined;
-  const isAvailable = product.stock > 0;
+  const isAvailable = product.isAvailable;
 
   return (
     <Link className="product-card" href={`/produtos/${product.id}`}>

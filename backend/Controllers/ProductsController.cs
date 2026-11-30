@@ -37,7 +37,11 @@ public class ProductsController : Controller
         return View(product);
     }
 
-    public async Task<IActionResult> Create() { await PopulateCategoriesAsync(); return View(); }
+    public async Task<IActionResult> Create()
+    {
+        await PopulateCategoriesAsync();
+        return View(new Product { SupplierName = "Q.JO Bijuterias e Acessórios Ltda." });
+    }
 
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(Product product, List<IFormFile>? imageFiles, List<IFormFile>? videoFiles)
@@ -48,6 +52,11 @@ public class ProductsController : Controller
         var localFiles = new List<string>();
         try
         {
+            product.SupplierReference = product.SupplierReference?.Trim();
+            product.Barcode = product.Barcode?.Trim();
+            product.SupplierName = string.IsNullOrWhiteSpace(product.SupplierName)
+                ? "Q.JO Bijuterias e Acessórios Ltda."
+                : product.SupplierName.Trim();
             _context.Products.Add(product);
             await _context.SaveChangesAsync();
             uploaded.AddRange(await _images.UploadAsync(imageFiles, product.Id));
@@ -90,7 +99,9 @@ public class ProductsController : Controller
         try
         {
             existing.Name = product.Name; existing.Description = product.Description; existing.Price = product.Price;
-            existing.Stock = product.Stock; existing.CategoryId = product.CategoryId; existing.IsActive = product.IsActive;
+            existing.SupplierReference = product.SupplierReference?.Trim(); existing.Barcode = product.Barcode?.Trim();
+            existing.SupplierName = product.SupplierName?.Trim(); existing.SupplierReferencePrice = product.SupplierReferencePrice;
+            existing.IsAvailable = product.IsAvailable; existing.CategoryId = product.CategoryId; existing.IsActive = product.IsActive;
             existing.IsFeatured = product.IsFeatured; existing.IsNewCollection = product.IsNewCollection; existing.IsBestSeller = product.IsBestSeller;
             uploaded.AddRange(await _images.UploadAsync(imageFiles, existing.Id));
             AddImageMedia(existing.Id, uploaded);

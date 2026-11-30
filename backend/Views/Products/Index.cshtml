@@ -44,7 +44,7 @@
                         <th class="ps-4">Imagem</th>
                         <th>Produto</th>
                         <th>Preço</th>
-                        <th>Estoque</th>
+                        <th>Disponibilidade</th>
                         <th class="text-center pe-4">Ações</th>
                     </tr>
                 </thead>
@@ -104,16 +104,16 @@
 
                                 <td>
 
-                                    @if (item.Stock > 0)
+                                    @if (item.IsAvailable)
                                     {
                                         <span class="badge bg-success px-3 py-2 rounded-pill">
-                                            @item.Stock em estoque
+                                            DisponÃ­vel para venda
                                         </span>
                                     }
                                     else
                                     {
                                         <span class="badge bg-danger px-3 py-2 rounded-pill">
-                                            Sem estoque
+                                            IndisponÃ­vel
                                         </span>
                                     }
 

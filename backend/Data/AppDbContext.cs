@@ -40,10 +40,13 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>, IDataProtectionK
         .WithMany(x => x.Items)
         .HasForeignKey(x => x.OrderId);
 
-    modelBuilder.Entity<OrderItem>()
-        .HasOne(x => x.Product)
-        .WithMany(x => x.OrderItems)
-        .HasForeignKey(x => x.ProductId);
+        modelBuilder.Entity<OrderItem>()
+            .HasOne(x => x.Product)
+            .WithMany(x => x.OrderItems)
+            .HasForeignKey(x => x.ProductId);
+
+        modelBuilder.Entity<Product>().Property(product => product.SupplierReferencePrice).HasPrecision(18, 2);
+        modelBuilder.Entity<OrderItem>().Property(item => item.CommercialCost).HasPrecision(18, 2);
 
         modelBuilder.Entity<Order>()
             .HasIndex(order => order.IdempotencyKey)

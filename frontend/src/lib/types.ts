@@ -8,7 +8,7 @@ export type Product = {
   name: string;
   description: string | null;
   price: number;
-  stock: number;
+  isAvailable: boolean;
   categoryId: number | null;
   category: ProductCategory | null;
   isFeatured: boolean;

@@ -21,8 +21,6 @@ public sealed class ApiOrdersController : ControllerBase
 {
     private const string CartSessionKey = "api_cart";
     private const string PendingStatus = "Pendente";
-    private const string ReservationStatus = "Reservada";
-    private const int ReservationLifetimeMinutes = 30;
     private const string ShippingQuoteSessionKey = "shipping_quote";
 
     private readonly AppDbContext _context;
@@ -187,7 +185,6 @@ public sealed class ApiOrdersController : ControllerBase
         var order = await _context.Orders
             .Include(item => item.Items)
             .ThenInclude(item => item.Product)
-            .Include(item => item.StockReservations)
             .Include(item => item.PaymentAttempts)
             .SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
         if (order is null) return NotFound();
@@ -263,8 +260,6 @@ public sealed class ApiOrdersController : ControllerBase
 
         await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
 
-        await ReleaseExpiredReservationsAsync();
-
         var quantities = cart
             .GroupBy(item => item.ProductId)
             .ToDictionary(group => group.Key, group => group.Sum(item => item.Quantity));
@@ -274,28 +269,18 @@ public sealed class ApiOrdersController : ControllerBase
             .Where(product => productIds.Contains(product.Id))
             .ToDictionaryAsync(product => product.Id);
 
-        var reservedQuantities = await _context.StockReservations
-            .Where(reservation => reservation.Status == ReservationStatus &&
-                                  reservation.ExpiresAt > DateTime.Now &&
-                                  productIds.Contains(reservation.ProductId))
-            .GroupBy(reservation => reservation.ProductId)
-            .Select(group => new { ProductId = group.Key, Quantity = group.Sum(item => item.Quantity) })
-            .ToDictionaryAsync(item => item.ProductId, item => item.Quantity);
-
         var itemErrors = new List<ApiOrderItemError>();
         foreach (var (productId, quantity) in quantities)
         {
-            if (!products.TryGetValue(productId, out var product) || !product.IsActive)
+            if (!products.TryGetValue(productId, out var product) || !product.IsActive || !product.IsAvailable)
             {
                 itemErrors.Add(ApiOrderItemError.Unavailable(productId));
                 continue;
             }
 
-            var reserved = reservedQuantities.GetValueOrDefault(productId);
-            var availableStock = Math.Max(0, product.Stock - reserved);
-            if (quantity < 1 || quantity > availableStock)
+            if (quantity < 1 || quantity > 1000)
             {
-                itemErrors.Add(ApiOrderItemError.InsufficientStock(productId, availableStock));
+                itemErrors.Add(ApiOrderItemError.InvalidQuantity(productId));
             }
         }
 
@@ -338,7 +323,7 @@ public sealed class ApiOrdersController : ControllerBase
             ShippingQuoteId = request.ShippingQuoteId?.Trim(),
             Total = total,
             Status = PendingStatus,
-            CreatedAt = DateTime.Now,
+            CreatedAt = DateTime.UtcNow,
             IdempotencyKey = idempotencyKey,
             IdempotencyFingerprint = fingerprint
         };
@@ -350,16 +335,8 @@ public sealed class ApiOrdersController : ControllerBase
                 ProductId = productId,
                 Product = products[productId],
                 Quantity = quantity,
-                UnitPrice = products[productId].Price
-            });
-
-            order.StockReservations.Add(new OrderStockReservation
-            {
-                ProductId = productId,
-                Quantity = quantity,
-                Status = ReservationStatus,
-                CreatedAt = DateTime.Now,
-                ExpiresAt = DateTime.Now.AddMinutes(ReservationLifetimeMinutes)
+                UnitPrice = products[productId].Price,
+                CommercialCost = products[productId].CalculatedCommercialCost
             });
         }
 
@@ -516,24 +493,6 @@ public sealed class ApiOrdersController : ControllerBase
         catch (ShippingQuoteException exception)
         {
             return StatusCode(exception.StatusCode, ApiOrderError.FromShippingException(exception));
-        }
-    }
-
-    private async Task ReleaseExpiredReservationsAsync()
-    {
-        var expired = await _context.StockReservations
-            .Where(reservation => reservation.Status == ReservationStatus && reservation.ExpiresAt <= DateTime.Now)
-            .ToListAsync();
-
-        foreach (var reservation in expired)
-        {
-            reservation.Status = "Liberada";
-            reservation.ReleasedAt = DateTime.Now;
-        }
-
-        if (expired.Count > 0)
-        {
-            await _context.SaveChangesAsync();
         }
     }
 
@@ -992,6 +951,13 @@ public sealed class ApiOrderItemError
     public string Code { get; init; } = string.Empty;
     public string Message { get; init; } = string.Empty;
     public int? AvailableStock { get; init; }
+
+    public static ApiOrderItemError InvalidQuantity(int productId) => new()
+    {
+        ProductId = productId,
+        Code = "invalid_quantity",
+        Message = "A quantidade deve ser um nÃºmero inteiro entre 1 e 1000."
+    };
 
     public static ApiOrderItemError Unavailable(int productId) => new()
     {

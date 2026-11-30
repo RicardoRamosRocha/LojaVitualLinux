@@ -15,7 +15,7 @@ namespace LojaVirtual.Tests;
 public sealed class PaymentFlowTests
 {
     [Fact]
-    public async Task Approved_payment_confirms_reservation_and_decrements_stock_once()
+    public async Task Approved_payment_advances_order_without_changing_stock_or_reservations()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
@@ -26,11 +26,11 @@ public sealed class PaymentFlowTests
         var payment = Payment(order, "approved");
         Assert.True(await service.ProcessPaymentAsync(payment));
         Assert.Equal(OrderStatusWorkflow.Preparing, order.Status);
-        Assert.Equal(3, (await context.Products.SingleAsync()).Stock);
-        Assert.Equal("Confirmada", (await context.StockReservations.SingleAsync()).Status);
+        Assert.Equal(5, (await context.Products.SingleAsync()).Stock);
+        Assert.Equal("Reservada", (await context.StockReservations.SingleAsync()).Status);
 
         Assert.True(await service.ProcessPaymentAsync(payment));
-        Assert.Equal(3, (await context.Products.SingleAsync()).Stock);
+        Assert.Equal(5, (await context.Products.SingleAsync()).Stock);
     }
 
     [Fact]
@@ -52,7 +52,7 @@ public sealed class PaymentFlowTests
     }
 
     [Fact]
-    public async Task Rejected_payment_cancels_order_and_releases_reservation_without_stock_change()
+    public async Task Rejected_payment_cancels_order_without_changing_stock_or_reservations()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
@@ -66,11 +66,11 @@ public sealed class PaymentFlowTests
         Assert.Equal(PaymentStatusWorkflow.Rejected, attempt.Status);
         Assert.Equal(OrderStatusWorkflow.Cancelled, order.Status);
         Assert.Equal(5, (await context.Products.SingleAsync()).Stock);
-        Assert.Equal("Liberada", (await context.StockReservations.SingleAsync()).Status);
+        Assert.Equal("Reservada", (await context.StockReservations.SingleAsync()).Status);
     }
 
     [Fact]
-    public async Task Refund_before_shipping_restores_stock_once()
+    public async Task Refund_before_shipping_does_not_change_stock_or_reservations()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
@@ -85,15 +85,15 @@ public sealed class PaymentFlowTests
 
         var payment = Payment(order, "refunded");
         Assert.True(await service.ProcessPaymentAsync(payment));
-        Assert.Equal(3, (await context.Products.SingleAsync()).Stock);
-        Assert.Equal("Reembolsada", (await context.StockReservations.SingleAsync()).Status);
+        Assert.Equal(2, (await context.Products.SingleAsync()).Stock);
+        Assert.Equal("Confirmada", (await context.StockReservations.SingleAsync()).Status);
 
         Assert.True(await service.ProcessPaymentAsync(payment));
-        Assert.Equal(3, (await context.Products.SingleAsync()).Stock);
+        Assert.Equal(2, (await context.Products.SingleAsync()).Stock);
     }
 
     [Fact]
-    public async Task Expired_reservation_is_renewed_before_preference_creation()
+    public async Task Expired_reservation_is_not_touched_before_preference_creation()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
@@ -112,11 +112,11 @@ public sealed class PaymentFlowTests
 
         Assert.Equal(PaymentStatusWorkflow.AwaitingPayment, attempt.Status);
         Assert.Equal(1, mercadoPago.CreateCalls);
-        Assert.True((await context.StockReservations.SingleAsync()).ExpiresAt > DateTime.Now);
+        Assert.True((await context.StockReservations.SingleAsync()).ExpiresAt < DateTime.Now);
     }
 
     [Fact]
-    public async Task Expired_reservation_is_rejected_when_stock_is_no_longer_available()
+    public async Task Expired_reservation_does_not_block_preference_creation()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
@@ -131,11 +131,11 @@ public sealed class PaymentFlowTests
         var mercadoPago = new CountingMercadoPagoService();
         var service = new OrderPaymentService(context, mercadoPago, TestConfiguration());
 
-        var exception = await Assert.ThrowsAsync<PaymentEligibilityException>(() => service.EnsurePreferenceAsync(order));
+        var attempt = await service.EnsurePreferenceAsync(order);
 
-        Assert.Equal("insufficient_stock", exception.Code);
-        Assert.Equal(0, mercadoPago.CreateCalls);
-        Assert.Empty(await context.OrderPaymentAttempts.ToListAsync());
+        Assert.Equal(PaymentStatusWorkflow.AwaitingPayment, attempt.Status);
+        Assert.Equal(1, mercadoPago.CreateCalls);
+        Assert.Single(await context.OrderPaymentAttempts.ToListAsync());
     }
 
     [Fact]

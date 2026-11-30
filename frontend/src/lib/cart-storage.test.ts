@@ -19,7 +19,7 @@ function installStorage() {
 test("stores only cart product ids and quantities", () => {
   installStorage();
   writeStoredCart({
-    items: [{ productId: 4, quantity: 2, name: "Colar", unitPrice: 10, subtotal: 20, imageUrl: null, availableStock: 4 }],
+    items: [{ productId: 4, quantity: 2, name: "Colar", unitPrice: 10, subtotal: 20, imageUrl: null, isAvailable: true }],
     subtotal: 20,
     totalQuantity: 2,
   });

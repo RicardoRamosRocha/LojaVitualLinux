@@ -15,7 +15,7 @@ namespace LojaVirtual.Tests;
 public sealed class MercadoPagoWebhookTests
 {
     [Fact]
-    public async Task Webhook_returns_ok_for_duplicate_event_without_decrementing_stock_twice()
+    public async Task Webhook_returns_ok_for_duplicate_event_without_changing_stock()
     {
         await using var database = await TestDatabase.CreateAsync();
         var order = database.SeedOrder(stock: 5, quantity: 2);
@@ -28,7 +28,7 @@ public sealed class MercadoPagoWebhookTests
 
         Assert.IsType<OkResult>(first);
         Assert.IsType<OkResult>(second);
-        Assert.Equal(3, (await database.Context.Products.SingleAsync()).Stock);
+        Assert.Equal(5, (await database.Context.Products.SingleAsync()).Stock);
     }
 
     [Fact]

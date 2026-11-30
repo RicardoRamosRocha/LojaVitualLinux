@@ -102,7 +102,7 @@ namespace LojaVirtual.Controllers
 
                 Status = "Pendente",
 
-                CreatedAt = DateTime.Now
+                CreatedAt = DateTime.UtcNow
             };
             _context.Orders.Add(order);
 

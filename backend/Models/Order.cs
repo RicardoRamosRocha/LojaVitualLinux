@@ -16,7 +16,7 @@ namespace LojaVirtual.Models
 
         public string Status { get; set; } = "Pendente";
 
-        public DateTime CreatedAt { get; set; } = DateTime.Now;
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
         public ICollection<OrderItem> Items { get; set; }
             = new List<OrderItem>();

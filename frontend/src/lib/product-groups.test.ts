@@ -9,7 +9,7 @@ const product = (id: number, category: Product["category"]): Product => ({
   name: `Produto ${id}`,
   description: null,
   price: 10,
-  stock: 1,
+  isAvailable: true,
   categoryId: category?.id ?? null,
   category,
   isFeatured: false,

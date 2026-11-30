@@ -4,9 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { addCartItem, fetchCart } from "@/lib/cart-client";
 
-export function AddToCartButton({ productId, stock }: { productId: number; stock: number }) {
-  const numericStock = Number(stock);
-  const isAvailable = Number.isFinite(numericStock) && numericStock > 0;
+export function AddToCartButton({ productId, isAvailable }: { productId: number; isAvailable: boolean }) {
   const [csrfToken, setCsrfToken] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [added, setAdded] = useState(false);
@@ -24,9 +22,9 @@ export function AddToCartButton({ productId, stock }: { productId: number; stock
 
       if (!token) throw new Error("Não foi possível proteger esta operação.");
       const existingItem = result.cart.items.find((item) => item.productId === productId);
-      const availableStock = existingItem?.availableStock ?? numericStock;
+      const availableStock = 1000;
       if ((existingItem?.quantity ?? 0) >= availableStock) {
-        throw new Error(`Há apenas ${availableStock} unidade${availableStock === 1 ? "" : "s"} disponível${availableStock === 1 ? "" : "is"} deste produto.`);
+        throw new Error("O limite de 1000 unidades por produto foi atingido.");
       }
       await addCartItem(productId, 1, token);
       setAdded(true);

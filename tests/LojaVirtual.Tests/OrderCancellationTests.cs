@@ -15,7 +15,7 @@ namespace LojaVirtual.Tests;
 public sealed class OrderCancellationTests
 {
     [Fact]
-    public async Task Cancels_pending_order_releases_stock_reservation_and_keeps_payment_attempt()
+    public async Task Cancels_pending_order_keeps_legacy_reservation_and_payment_history()
     {
         await using var database = await TestDatabase.CreateAsync();
         var order = await database.SeedOrderAsync();
@@ -26,7 +26,7 @@ public sealed class OrderCancellationTests
 
         var saved = await database.ReloadOrderAsync(order.Id);
         Assert.Equal(OrderStatusWorkflow.Cancelled, saved.Status);
-        Assert.Equal("Liberada", Assert.Single(saved.StockReservations).Status);
+        Assert.Equal("Reservada", Assert.Single(saved.StockReservations).Status);
         Assert.Equal(PaymentStatusWorkflow.Cancelled, Assert.Single(saved.PaymentAttempts).Status);
         Assert.Single(await database.Context.OrderPaymentAttempts.ToListAsync());
     }
@@ -69,7 +69,7 @@ public sealed class OrderCancellationTests
     }
 
     [Fact]
-    public async Task Cancels_remote_pending_payment_before_releasing_local_reservation()
+    public async Task Cancels_remote_pending_payment_without_touching_legacy_reservation()
     {
         await using var database = await TestDatabase.CreateAsync();
         var order = await database.SeedOrderAsync();

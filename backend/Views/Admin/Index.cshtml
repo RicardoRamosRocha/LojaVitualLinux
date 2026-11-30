@@ -2,7 +2,7 @@
 @{
     ViewData["Title"] = "Dashboard";
     var recentOrders = ViewBag.RecentOrders as IEnumerable<Order> ?? [];
-    var lowStockProducts = ViewBag.LowStockProducts as IEnumerable<Product> ?? [];
+    var unavailableProducts = ViewBag.UnavailableProducts as IEnumerable<Product> ?? [];
 }
 
 <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-4">
@@ -19,8 +19,8 @@
     <div class="col-xl-8"><div class="admin-table-card"><div class="d-flex justify-content-between align-items-center p-4"><div><p class="admin-kicker mb-1">Movimentação</p><h2 class="admin-section-title mb-0">Pedidos recentes</h2></div><a asp-controller="Orders" asp-action="Index" class="btn btn-outline-dark admin-btn">Ver todos</a></div><div class="table-responsive"><table class="table admin-table"><thead><tr><th>Pedido</th><th>Cliente</th><th>Data</th><th>Status</th><th class="text-end">Total</th></tr></thead><tbody>
     @if (recentOrders.Any()) { foreach (var order in recentOrders) { <tr><td><a asp-controller="Orders" asp-action="Details" asp-route-id="@order.Id" class="fw-semibold text-dark">#@order.Id</a></td><td>@order.CustomerName</td><td>@order.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td><td><span class="admin-status">@order.Status</span></td><td class="text-end fw-semibold">@order.Total.ToString("C")</td></tr> } } else { <tr><td colspan="5" class="admin-empty">Ainda não há pedidos para exibir.</td></tr> }
     </tbody></table></div></div></div>
-    <div class="col-xl-4"><div class="admin-table-card h-100"><div class="p-4"><p class="admin-kicker mb-1">Atenção</p><h2 class="admin-section-title mb-0">Estoque baixo</h2></div><div class="px-4 pb-4">
-    @if (lowStockProducts.Any()) { foreach (var product in lowStockProducts) { <div class="d-flex justify-content-between align-items-center border-top py-3"><div><strong class="d-block">@product.Name</strong><small class="text-secondary">@product.Price.ToString("C")</small></div><span class="admin-status @(product.Stock == 0 ? "text-danger" : "")">@product.Stock un.</span></div> } } else { <p class="admin-empty mb-0">Nenhum alerta no momento.</p> }
+    <div class="col-xl-4"><div class="admin-table-card h-100"><div class="p-4"><p class="admin-kicker mb-1">Atenção</p><h2 class="admin-section-title mb-0">Indisponíveis</h2></div><div class="px-4 pb-4">
+    @if (unavailableProducts.Any()) { foreach (var product in unavailableProducts) { <div class="d-flex justify-content-between align-items-center border-top py-3"><div><strong class="d-block">@product.Name</strong><small class="text-secondary">@product.Price.ToString("C")</small></div><span class="admin-status text-danger">IndisponÃ­vel</span></div> } } else { <p class="admin-empty mb-0">Nenhum alerta no momento.</p> }
     </div></div></div>
 </div>
 <p class="small text-secondary mt-4 mb-0"><i class="bi bi-info-circle me-1"></i>Pedidos pendentes não representam receita recebida.</p>

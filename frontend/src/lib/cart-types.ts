@@ -5,7 +5,7 @@ export type CartItem = {
   unitPrice: number;
   subtotal: number;
   imageUrl: string | null;
-  availableStock: number;
+  isAvailable: boolean;
 };
 
 export type CartResponse = {

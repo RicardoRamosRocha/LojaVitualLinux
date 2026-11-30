@@ -17,6 +17,7 @@ public static class OrderNotificationEventTypes
 public sealed class OrderNotificationsOptions
 {
     public bool Enabled { get; set; }
+    public int PollIntervalSeconds { get; set; } = 30;
 }
 
 public interface IOrderNotificationOutbox
@@ -123,7 +124,6 @@ public sealed class OrderNotificationComposer : IOrderNotificationComposer
 
 public sealed class OrderNotificationOutboxWorker : BackgroundService
 {
-    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan LeaseDuration = TimeSpan.FromMinutes(2);
     private readonly IDbContextFactory<AppDbContext> _contextFactory;
     private readonly ITransactionalEmailSender _emailSender;
@@ -155,7 +155,11 @@ public sealed class OrderNotificationOutboxWorker : BackgroundService
             try
             {
                 var claimed = await ProcessOneAsync(stoppingToken);
-                if (!claimed) await Task.Delay(PollInterval, stoppingToken);
+                if (!claimed)
+                {
+                    var seconds = Math.Clamp(_notificationOptions.Value.PollIntervalSeconds, 15, 300);
+                    await Task.Delay(TimeSpan.FromSeconds(seconds), stoppingToken);
+                }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -164,7 +168,8 @@ public sealed class OrderNotificationOutboxWorker : BackgroundService
             catch (Exception exception)
             {
                 _logger.LogError(exception, "Falha no processador da outbox de notificações.");
-                await Task.Delay(PollInterval, stoppingToken);
+                var seconds = Math.Clamp(_notificationOptions.Value.PollIntervalSeconds, 15, 300);
+                await Task.Delay(TimeSpan.FromSeconds(seconds), stoppingToken);
             }
         }
     }

@@ -12,6 +12,9 @@ namespace LojaVirtual.Models
 
         public decimal UnitPrice { get; set; }
 
+        // Snapshot of the supplier cost used for this sale; legacy orders keep zero when unavailable.
+        public decimal CommercialCost { get; set; }
+
         public Order Order { get; set; } = null!;
 
         public Product Product { get; set; } = null!;

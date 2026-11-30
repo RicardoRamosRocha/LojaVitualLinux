@@ -20,8 +20,14 @@
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="8.0.11" />
     <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="8.0.11" />
     <PackageReference Include="Microsoft.VisualStudio.Web.CodeGeneration.Design" Version="8.0.7" />
-    <PackageReference Include="Pomelo.EntityFrameworkCore.MySql" Version="8.0.2" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.0.8" />
     <PackageReference Include="CloudinaryDotNet" Version="1.27.5" />
+  </ItemGroup>
+
+  <!-- The historical MySQL migrations remain in the repository for auditability,
+       but are intentionally excluded from the active PostgreSQL migration set. -->
+  <ItemGroup>
+    <Compile Remove="Data\Migrations\*.cs" />
   </ItemGroup>
 
 </Project>

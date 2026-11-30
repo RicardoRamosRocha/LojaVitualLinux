@@ -12,7 +12,7 @@ public class OrderStockReservation
 
     public string Status { get; set; } = "Reservada";
 
-    public DateTime CreatedAt { get; set; } = DateTime.Now;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public DateTime ExpiresAt { get; set; }
 

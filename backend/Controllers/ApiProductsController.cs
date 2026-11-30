@@ -21,7 +21,7 @@ public class ApiProductsController : ControllerBase
         var products = await _context.Products
             .AsNoTracking()
             .AsSplitQuery()
-            .Where(product => product.IsActive)
+            .Where(product => product.IsActive && product.IsAvailable)
             .OrderBy(product => product.Id)
             .Select(product => new ProductDto
             {
@@ -30,6 +30,7 @@ public class ApiProductsController : ControllerBase
                 Description = product.Description,
                 Price = product.Price,
                 Stock = product.Stock,
+                IsAvailable = product.IsAvailable,
                 CategoryId = product.CategoryId,
                 Category = product.Category == null
                     ? null
@@ -63,7 +64,7 @@ public class ApiProductsController : ControllerBase
         var product = await _context.Products
             .AsNoTracking()
             .AsSplitQuery()
-            .Where(product => product.IsActive && product.Id == id)
+            .Where(product => product.IsActive && product.IsAvailable && product.Id == id)
             .Select(product => new ProductDto
             {
                 Id = product.Id,
@@ -71,6 +72,7 @@ public class ApiProductsController : ControllerBase
                 Description = product.Description,
                 Price = product.Price,
                 Stock = product.Stock,
+                IsAvailable = product.IsAvailable,
                 CategoryId = product.CategoryId,
                 Category = product.Category == null
                     ? null
@@ -105,6 +107,7 @@ public class ApiProductsController : ControllerBase
         public string? Description { get; set; }
         public decimal Price { get; set; }
         public int Stock { get; set; }
+        public bool IsAvailable { get; set; }
         public int? CategoryId { get; set; }
         public CategoryDto? Category { get; set; }
         public bool IsFeatured { get; set; }

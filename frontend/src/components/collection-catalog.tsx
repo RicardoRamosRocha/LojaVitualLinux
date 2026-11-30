@@ -25,7 +25,7 @@ function ProductCategorySection({ name, products }: { name: string; products: Pr
 }
 
 function getFeaturedProducts(products: Product[]) {
-  const available = products.filter((product) => product.stock > 0);
+  const available = products.filter((product) => product.isAvailable);
   const featured = available.filter((product) => product.isFeatured).sort((a, b) => a.id - b.id);
   return (featured.length > 0 ? featured : available.sort((a, b) => a.id - b.id)).slice(0, 8);
 }

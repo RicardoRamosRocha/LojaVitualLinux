@@ -23,7 +23,7 @@ public sealed class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbConte
             ?? throw new InvalidOperationException("A connection string DefaultConnection não foi configurada.");
 
         var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseMySql(connectionString, ServerVersion.Parse("8.0.0-mysql"))
+            .UseNpgsql(connectionString)
             .Options;
 
         return new AppDbContext(options);

@@ -5,11 +5,11 @@ using Microsoft.Extensions.Caching.Distributed;
 
 namespace LojaVirtual.Services;
 
-public sealed class MySqlDistributedCache : IDistributedCache
+public sealed class PostgresDistributedCache : IDistributedCache
 {
     private readonly IDbContextFactory<AppDbContext> _contextFactory;
 
-    public MySqlDistributedCache(IDbContextFactory<AppDbContext> contextFactory) => _contextFactory = contextFactory;
+    public PostgresDistributedCache(IDbContextFactory<AppDbContext> contextFactory) => _contextFactory = contextFactory;
 
     public byte[]? Get(string key) => GetAsync(key).GetAwaiter().GetResult();
 
@@ -80,13 +80,8 @@ public sealed class MySqlDistributedCache : IDistributedCache
             (options.AbsoluteExpirationRelativeToNow is { } relative
                 ? DateTimeOffset.UtcNow.Add(relative)
                 : null);
-        if (options.SlidingExpiration is { } sliding)
-        {
-            return GetSlidingExpiration(absolute, sliding);
-        }
-
-        if (absolute is { } absoluteExpiration) return absoluteExpiration;
-        return null;
+        if (options.SlidingExpiration is { } sliding) return GetSlidingExpiration(absolute, sliding);
+        return absolute;
     }
 
     private static DateTimeOffset GetSlidingExpiration(DateTimeOffset? absoluteExpiration, TimeSpan slidingExpiration)

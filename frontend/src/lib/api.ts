@@ -14,7 +14,7 @@ function isProduct(value: unknown): value is Product {
     typeof product.id === "number" &&
     typeof product.name === "string" &&
     typeof product.price === "number" &&
-    typeof product.stock === "number"
+    typeof product.isAvailable === "boolean"
   );
 }
 
