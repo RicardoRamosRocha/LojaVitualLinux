@@ -1,5 +1,6 @@
 using CloudinaryDotNet;
 using CloudinaryDotNet.Actions;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
 
@@ -82,6 +83,61 @@ public sealed class CloudinaryImageStorage : IImageStorage
 
     private Cloudinary EnsureConfigured() => _cloudinary ?? throw new ImageStorageException(
         "Cloudinary não está configurado. Defina Cloudinary__CloudName, Cloudinary__ApiKey e Cloudinary__ApiSecret.");
+}
+
+public sealed class LocalImageStorage : IImageStorage
+{
+    private const string LocalPublicIdPrefix = "local:/images/products/";
+    private readonly string _productsDirectory;
+
+    public LocalImageStorage(IWebHostEnvironment environment)
+    {
+        _productsDirectory = Path.Combine(environment.WebRootPath, "images", "products");
+    }
+
+    public async Task<StoredImage> UploadAsync(
+        IFormFile file,
+        string folder,
+        CancellationToken cancellationToken = default)
+    {
+        Directory.CreateDirectory(_productsDirectory);
+
+        var extension = file.ContentType.ToLowerInvariant() switch
+        {
+            "image/jpeg" => ".jpg",
+            "image/png" => ".png",
+            "image/webp" => ".webp",
+            "image/gif" => ".gif",
+            _ => throw new ImageStorageException("Formato de imagem não suportado no armazenamento local.")
+        };
+        var fileName = $"{Guid.NewGuid():N}{extension}";
+        var path = Path.Combine(_productsDirectory, fileName);
+
+        await using (var destination = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+        {
+            await file.CopyToAsync(destination, cancellationToken);
+        }
+
+        var url = $"/images/products/{fileName}";
+        return new StoredImage(url, LocalPublicIdPrefix + fileName);
+    }
+
+    public Task DeleteAsync(string publicId, CancellationToken cancellationToken = default)
+    {
+        if (!publicId.StartsWith(LocalPublicIdPrefix, StringComparison.Ordinal))
+            return Task.CompletedTask;
+
+        var fileName = publicId[LocalPublicIdPrefix.Length..];
+        if (fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
+            || fileName.Contains(Path.DirectorySeparatorChar)
+            || fileName.Contains(Path.AltDirectorySeparatorChar))
+            return Task.CompletedTask;
+
+        var path = Path.Combine(_productsDirectory, fileName);
+        if (File.Exists(path)) File.Delete(path);
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.CompletedTask;
+    }
 }
 
 public sealed class ImageStorageException(string message) : Exception(message);

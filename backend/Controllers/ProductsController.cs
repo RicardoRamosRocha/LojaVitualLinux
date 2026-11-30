@@ -17,13 +17,15 @@ public class ProductsController : Controller
     private readonly IWebHostEnvironment _environment;
     private readonly ProductImageService _images;
     private readonly CloudinaryOptions _cloudinaryOptions;
+    private readonly ILogger<ProductsController> _logger;
 
-    public ProductsController(AppDbContext context, IWebHostEnvironment environment, ProductImageService images, IOptions<CloudinaryOptions> cloudinaryOptions)
+    public ProductsController(AppDbContext context, IWebHostEnvironment environment, ProductImageService images, IOptions<CloudinaryOptions> cloudinaryOptions, ILogger<ProductsController> logger)
     {
         _context = context;
         _environment = environment;
         _images = images;
         _cloudinaryOptions = cloudinaryOptions.Value;
+        _logger = logger;
     }
 
     public async Task<IActionResult> Index() => View(await _context.Products.Include(p => p.ProductMedias).ToListAsync());
@@ -67,8 +69,9 @@ public class ProductsController : Controller
             TempData["SuccessMessage"] = "Produto cadastrado com sucesso.";
             return RedirectToAction(nameof(Index));
         }
-        catch (Exception)
+        catch (Exception exception)
         {
+            _logger.LogError(exception, "Falha ao cadastrar produto {ProductName} (ID temporário {ProductId}).", product.Name, product.Id);
             await _images.DeleteQuietlyAsync(uploaded);
             DeleteLocalFiles(localFiles);
             await transaction.RollbackAsync();
@@ -111,8 +114,9 @@ public class ProductsController : Controller
             TempData["SuccessMessage"] = "Produto atualizado com sucesso.";
             return RedirectToAction(nameof(Index));
         }
-        catch (Exception)
+        catch (Exception exception)
         {
+            _logger.LogError(exception, "Falha ao atualizar produto {ProductId}.", id);
             await _images.DeleteQuietlyAsync(uploaded);
             DeleteLocalFiles(localFiles);
             await transaction.RollbackAsync();

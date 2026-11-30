@@ -96,7 +96,10 @@ builder.Services.Configure<CloudinaryOptions>(options =>
     options.ApiKey = builder.Configuration["Cloudinary:ApiKey"] ?? string.Empty;
     options.ApiSecret = builder.Configuration["Cloudinary:ApiSecret"] ?? string.Empty;
 });
-builder.Services.AddScoped<IImageStorage, CloudinaryImageStorage>();
+if (builder.Environment.IsDevelopment())
+    builder.Services.AddScoped<IImageStorage, LocalImageStorage>();
+else
+    builder.Services.AddScoped<IImageStorage, CloudinaryImageStorage>();
 builder.Services.AddScoped<ProductImageService>();
 
 var allowedCorsOrigins = builder.Configuration

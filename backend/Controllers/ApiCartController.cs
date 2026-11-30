@@ -212,7 +212,7 @@ public sealed class ApiCartController : ControllerBase
     {
         var product = await _context.Products
             .AsNoTracking()
-            .Where(product => product.Id == productId && product.IsActive)
+            .Where(product => product.Id == productId && product.IsActive && product.IsAvailable)
             .Select(product => new ProductSnapshot
             {
                 Id = product.Id,

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { getProduct, resolveMediaUrl } from "@/lib/api";
 import type { Product } from "@/lib/types";
 import { AddToCartButton } from "@/components/add-to-cart-button";
@@ -30,6 +31,7 @@ function getVideos(product: Product) {
 }
 
 export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
+  await connection();
   const { id } = await params;
   const result = await getProduct(id);
 

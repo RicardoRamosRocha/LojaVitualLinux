@@ -18,6 +18,9 @@ node_modules/
 
 wwwroot/uploads/
 
+# Imagens de produtos geradas no armazenamento local de Development.
+backend/wwwroot/images/products/*.webp
+
 Migrations/
 !backend/Data/Migrations/
 !backend/Data/Migrations/*.cs

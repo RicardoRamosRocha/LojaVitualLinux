@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { getProducts } from "@/lib/api";
 import { groupProductsByCategory } from "@/lib/product-groups";
 import type { Product } from "@/lib/types";
@@ -41,6 +42,7 @@ function CatalogMessage({ empty = false }: { empty?: boolean }) {
 }
 
 export async function CollectionCatalog({ featuredOnly = false }: { featuredOnly?: boolean }) {
+  await connection();
   const { products, unavailable } = await getProducts();
 
   if (unavailable) return <CatalogMessage />;
