@@ -76,6 +76,7 @@ public sealed class ApiOrdersController : ControllerBase
             .Include(order => order.Items)
             .ThenInclude(item => item.Product)
             .Include(order => order.PaymentAttempts)
+            .Include(order => order.Shipment)
             .Where(order => orderIds.Contains(order.Id))
             .ToDictionaryAsync(order => order.Id, cancellationToken);
 
@@ -576,6 +577,7 @@ public sealed class ApiOrdersController : ControllerBase
             ZipCode = order.ZipCode,
             ShippingMethod = order.ShippingMethod,
             ShippingProvider = order.ShippingProvider,
+            TrackingCode = order.Shipment?.TrackingCode,
             ShippingServiceId = order.ShippingServiceId,
             ShippingServiceName = order.ShippingServiceName,
             ShippingDeliveryTime = order.ShippingDeliveryTime,
@@ -813,6 +815,7 @@ public sealed class ApiOrderResponse
     public string ZipCode { get; init; } = string.Empty;
     public string ShippingMethod { get; init; } = string.Empty;
     public string? ShippingProvider { get; init; }
+    public string? TrackingCode { get; init; }
     public string? ShippingServiceId { get; init; }
     public string? ShippingServiceName { get; init; }
     public int? ShippingDeliveryTime { get; init; }

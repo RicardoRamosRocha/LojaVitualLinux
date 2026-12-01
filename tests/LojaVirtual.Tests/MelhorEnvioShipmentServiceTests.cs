@@ -44,8 +44,9 @@ public sealed class MelhorEnvioShipmentServiceTests
         Assert.Equal("BR", root.GetProperty("to").GetProperty("country_id").GetString());
         Assert.False(root.TryGetProperty("agency", out _));
         Assert.Equal("52998224725", root.GetProperty("to").GetProperty("document").GetString());
-        Assert.NotEqual(root.GetProperty("from").GetProperty("company_document").GetString(), root.GetProperty("to").GetProperty("document").GetString());
-        Assert.True(root.GetProperty("options").GetProperty("non_commercial").GetBoolean());
+        Assert.Equal("52998224725", root.GetProperty("from").GetProperty("document").GetString());
+        Assert.False(root.GetProperty("from").TryGetProperty("company_document", out _));
+        Assert.False(root.GetProperty("options").TryGetProperty("invoice", out _));
         Assert.Equal(50m, root.GetProperty("options").GetProperty("insurance_value").GetDecimal());
         Assert.False(root.GetProperty("volumes")[0].TryGetProperty("insurance_value", out _));
     }
@@ -142,7 +143,7 @@ public sealed class MelhorEnvioShipmentServiceTests
         {
             var http = new HttpClient(handler) { BaseAddress = new Uri("https://sandbox.melhorenvio.com.br") };
             var token = new FakeTokenProvider();
-            var options = Options.Create(new ShippingOptions { BaseUrl = "https://sandbox.melhorenvio.com.br", Services = "1,2", PurchaseEnabled = false, StandardPackage = new StandardShippingPackage { Enabled = true, MaxItems = 2, HeightCm = 5, WidthCm = 12, LengthCm = 16, WeightKg = .2m }, Sender = new SenderShippingOptions { Name = "Angel", Email = "envio@example.com", Phone = "31999999999", PostalCode = "31615150", Address = "Rua Loja", Number = "1", District = "Centro", City = "Belo Horizonte", State = "MG", CompanyDocument = "12345678000100" } });
+            var options = Options.Create(new ShippingOptions { BaseUrl = "https://sandbox.melhorenvio.com.br", Services = "1,2", PurchaseEnabled = false, StandardPackage = new StandardShippingPackage { Enabled = true, MaxItems = 2, HeightCm = 5, WidthCm = 12, LengthCm = 16, WeightKg = .2m }, Sender = new SenderShippingOptions { Name = "Angel", Email = "envio@example.com", Phone = "31999999999", PostalCode = "31615150", Address = "Rua Loja", Number = "1", District = "Centro", City = "Belo Horizonte", State = "MG", Document = "52998224725" } });
             return new MelhorEnvioShipmentService(http, new TestFactory(_options), token, options, NullLogger<MelhorEnvioShipmentService>.Instance);
         }
         public async ValueTask DisposeAsync() => await _connection.DisposeAsync();

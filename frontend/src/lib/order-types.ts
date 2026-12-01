@@ -47,6 +47,7 @@ export type OrderResponse = {
   subtotal: number;
   shippingCost: number;
   shippingProvider?: string;
+  trackingCode?: string;
   shippingServiceId?: string;
   shippingServiceName?: string;
   shippingDeliveryTime?: number;

@@ -84,6 +84,44 @@ namespace LojaVirtual.Controllers
         [ValidateAntiForgeryToken]
         public Task<IActionResult> TrackShipment(int id, CancellationToken cancellationToken) => RunShipmentActionAsync(id, "track", cancellationToken);
 
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdateManualShipment(int id, string? shippingProvider, string? trackingCode)
+        {
+            var order = await _context.Orders.Include(item => item.Shipment).Include(item => item.PaymentAttempts).FirstOrDefaultAsync(item => item.Id == id);
+            if (order == null) return NotFound();
+            if (order.PaymentAttempts.OrderByDescending(item => item.AttemptNumber).FirstOrDefault()?.Status != PaymentStatusWorkflow.Approved)
+            {
+                TempData["ShippingError"] = "O despacho manual exige pagamento aprovado.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
+            shippingProvider = string.IsNullOrWhiteSpace(shippingProvider) ? null : shippingProvider.Trim();
+            trackingCode = string.IsNullOrWhiteSpace(trackingCode) ? null : trackingCode.Trim();
+            if (shippingProvider?.Length > 120 || trackingCode?.Length > 80)
+            {
+                TempData["ShippingError"] = "Transportadora ou código de rastreio excede o tamanho permitido.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
+            order.ShippingProvider = shippingProvider;
+            if (order.Shipment is null && (shippingProvider is not null || trackingCode is not null))
+            {
+                order.Shipment = new OrderShipment { OrderId = order.Id, Order = order, IdempotencyKey = $"angel-shipment-{order.Id}" };
+                _context.OrderShipments.Add(order.Shipment);
+            }
+            if (order.Shipment is not null)
+            {
+                order.Shipment.Provider = shippingProvider ?? order.Shipment.Provider;
+                order.Shipment.TrackingCode = trackingCode;
+                order.Shipment.TrackingStatus = trackingCode is null ? null : "Manual";
+                order.Shipment.UpdatedAtUtc = DateTime.UtcNow;
+            }
+            await _context.SaveChangesAsync();
+            TempData["ShippingSuccess"] = "Transportadora e rastreio atualizados manualmente.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
         private async Task<IActionResult> RunShipmentActionAsync(int id, string operation, CancellationToken cancellationToken)
         {
             if (_shipments is null)

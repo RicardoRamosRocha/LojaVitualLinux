@@ -160,15 +160,13 @@ public sealed class MelhorEnvioShipmentService : IMelhorEnvioShipmentService
         var order = shipment.Order;
         var package = _options.StandardPackage;
         ValidateSender(package);
+        if (!int.TryParse(order.ShippingServiceId, out var serviceId) || serviceId <= 0)
+            throw new ShippingOperationException("shipping_service_missing", "O pedido precisa ter um serviço de frete cotado.", 422);
+        var sender = BuildSender();
         var body = new Dictionary<string, object?>
         {
-            ["service"] = int.TryParse(order.ShippingServiceId, out var serviceId) ? serviceId : 0,
-            ["from"] = new { name = _options.Sender.Name, email = _options.Sender.Email, phone = _options.Sender.Phone,
-                document = _options.Sender.Document, company_document = _options.Sender.CompanyDocument,
-                state_register = _options.Sender.StateRegister, economic_activity_code = _options.Sender.EconomicActivityCode,
-                address = _options.Sender.Address, complement = _options.Sender.Complement, number = _options.Sender.Number,
-                district = _options.Sender.District, city = _options.Sender.City, state_abbr = _options.Sender.State,
-                postal_code = _options.Sender.PostalCode, country_id = "BR" },
+            ["service"] = serviceId,
+            ["from"] = sender,
             ["to"] = new { name = order.CustomerName, email = order.Email, phone = order.Phone, document = order.RecipientDocument,
                 address = order.Address, complement = order.AddressComplement ?? "", number = order.AddressNumber,
                 district = order.Neighborhood, city = order.City, state_abbr = order.State, postal_code = Digits(order.ZipCode), country_id = "BR" },
@@ -176,7 +174,7 @@ public sealed class MelhorEnvioShipmentService : IMelhorEnvioShipmentService
             ["volumes"] = new[] { new { height = package.HeightCm, width = package.WidthCm, length = package.LengthCm,
                 weight = package.WeightKg } },
             ["options"] = new { platform = "Angel Acessórios", tags = new[] { new { tag = $"Pedido {order.Id}", url = (string?)null } },
-                receipt = false, own_hand = false, non_commercial = true,
+                receipt = false, own_hand = false,
                 insurance_value = order.Items.Sum(x => x.UnitPrice * x.Quantity) }
         };
         using var response = await SendAsync(HttpMethod.Post, "/api/v2/me/cart", body, ct, indeterminate: true);
@@ -266,7 +264,35 @@ public sealed class MelhorEnvioShipmentService : IMelhorEnvioShipmentService
     private static void RequireProviderId(OrderShipment shipment, string? requiredStatus)
     { if (string.IsNullOrWhiteSpace(shipment.ProviderShipmentId) || (requiredStatus is not null && shipment.Status != requiredStatus)) throw new ShippingOperationException("shipment_state_invalid", "O estado da remessa não permite esta operação.", 409); }
     private void ValidateSender(StandardShippingPackage package)
-    { if (!package.Enabled || package.MaxItems < 1 || string.IsNullOrWhiteSpace(_options.Sender.Name) || string.IsNullOrWhiteSpace(_options.Sender.PostalCode)) throw new ShippingOperationException("shipping_configuration_incomplete", "Embalagem e remetente precisam ser configurados.", 503); }
+    {
+        var senderDocument = string.IsNullOrWhiteSpace(_options.Sender.CompanyDocument)
+            ? _options.Sender.Document
+            : _options.Sender.CompanyDocument;
+        if (!package.Enabled || package.MaxItems < 1 || string.IsNullOrWhiteSpace(_options.Sender.Name) ||
+            string.IsNullOrWhiteSpace(_options.Sender.PostalCode) || !BrazilianDocumentValidator.IsValid(senderDocument))
+            throw new ShippingOperationException("shipping_configuration_incomplete", "Embalagem e um CPF ou CNPJ válido do remetente precisam ser configurados.", 503);
+    }
+    private Dictionary<string, object?> BuildSender()
+    {
+        var sender = new Dictionary<string, object?>
+        {
+            ["name"] = _options.Sender.Name, ["email"] = _options.Sender.Email, ["phone"] = _options.Sender.Phone,
+            ["address"] = _options.Sender.Address, ["complement"] = _options.Sender.Complement, ["number"] = _options.Sender.Number,
+            ["district"] = _options.Sender.District, ["city"] = _options.Sender.City, ["state_abbr"] = _options.Sender.State,
+            ["postal_code"] = _options.Sender.PostalCode, ["country_id"] = "BR"
+        };
+        if (!string.IsNullOrWhiteSpace(_options.Sender.CompanyDocument))
+        {
+            sender["company_document"] = _options.Sender.CompanyDocument;
+            if (!string.IsNullOrWhiteSpace(_options.Sender.StateRegister)) sender["state_register"] = _options.Sender.StateRegister;
+            if (!string.IsNullOrWhiteSpace(_options.Sender.EconomicActivityCode)) sender["economic_activity_code"] = _options.Sender.EconomicActivityCode;
+        }
+        else
+        {
+            sender["document"] = _options.Sender.Document;
+        }
+        return sender;
+    }
     private static string Digits(string value) => new(value.Where(char.IsDigit).ToArray());
     private static string? FindString(JsonElement e, params string[] names) { foreach (var n in names) if (e.TryGetProperty(n, out var p) && p.ValueKind == JsonValueKind.String) return p.GetString(); return null; }
     private static decimal? FindDecimal(JsonElement e, params string[] names) { foreach (var n in names) if (e.TryGetProperty(n, out var p) && decimal.TryParse(p.ToString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var v)) return v; return null; }

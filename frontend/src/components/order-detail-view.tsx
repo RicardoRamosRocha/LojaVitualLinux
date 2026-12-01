@@ -140,10 +140,19 @@ export function OrderDetailView({ reference }: { reference: string }) {
 
   const addressLines = formatOrderAddressLines(order);
 
+  const trackingPanel = (order.shippingProvider || order.trackingCode) ? (
+    <div className="order-detail-card">
+      <div className="order-detail-card__header"><div><p className="eyebrow">Transporte</p><h2>Rastreamento</h2></div></div>
+      {order.shippingProvider && <div className="order-total-line"><span>Transportadora</span><strong>{order.shippingProvider}</strong></div>}
+      {order.trackingCode && <div className="order-total-line"><span>Código de rastreio</span><strong>{order.trackingCode}</strong></div>}
+    </div>
+  ) : null;
+
   return (
     <section className="order-detail-shell">
       <div className="orders-heading"><div><p className="eyebrow">Pedido #{order.id}</p><h1>Acompanhamento</h1></div><div><button className="back-link" type="button" onClick={() => { setRefreshing(true); void loadOrder(false).finally(() => setRefreshing(false)); }} disabled={refreshing}>{refreshing ? "Atualizando..." : "Atualizar"}</button><Link className="back-link" href="/pedidos">← Meus pedidos</Link></div></div>
       <div className="order-detail-layout">
+        {trackingPanel}
         <p className="order-note">Status financeiro: {order.paymentStatus ?? "Aguardando confirmação"}</p>
         {order.status === "Pendente" && <div className="order-payment-action"><button className="back-link" type="button" onClick={handleCancelOrder} disabled={cancelling}>{cancelling ? "Verificando pagamento..." : "Cancelar pedido"}</button>{cancellationMessage && <p className="order-note" role="status">{cancellationMessage}</p>}{cancellationError && <p className="order-note" role="alert">{cancellationError}</p>}</div>}
         {canPay && <div className="order-payment-action"><button className="cart-button" type="button" onClick={handleResumePayment} disabled={resumingPayment}>{resumingPayment ? "Abrindo Mercado Pago..." : "Pagar agora"}</button>{paymentError && <p className="order-note" role="alert">{paymentError}</p>}</div>}
