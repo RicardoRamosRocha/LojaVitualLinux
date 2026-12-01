@@ -49,6 +49,7 @@ public sealed class OrderTrackingTests
         var authorized = await authorizedApi.GetAuthorizedOrders(CancellationToken.None);
         var payload = Assert.IsAssignableFrom<IReadOnlyList<ApiOrderResponse>>(Assert.IsType<OkObjectResult>(authorized.Result).Value);
         Assert.Equal(OrderStatusWorkflow.Shipped, Assert.Single(payload).Status);
+        Assert.Equal("Produto de acompanhamento", Assert.Single(payload).Items.Single().ProductName);
 
         var unauthorizedApi = new ApiOrdersController(
             database.Context, null!, new FakeOrderAccessService(null), null!, null!, null!)

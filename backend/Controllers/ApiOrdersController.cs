@@ -582,6 +582,7 @@ public sealed class ApiOrdersController : ControllerBase
             Items = order.Items.Select(item => new ApiOrderItemResponse
             {
                 ProductId = item.ProductId,
+                ProductName = item.Product?.Name ?? $"Produto #{item.ProductId}",
                 Quantity = item.Quantity,
                 UnitPrice = item.UnitPrice,
                 Subtotal = item.UnitPrice * item.Quantity
@@ -854,6 +855,7 @@ public sealed record ApiShippingOption(
 public sealed class ApiOrderItemResponse
 {
     public int ProductId { get; init; }
+    public string ProductName { get; init; } = string.Empty;
     public int Quantity { get; init; }
     public decimal UnitPrice { get; init; }
     public decimal Subtotal { get; init; }

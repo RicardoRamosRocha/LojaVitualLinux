@@ -25,6 +25,7 @@ export type OrderApiErrorItem = {
 };
 export type OrderItemResponse = {
   productId: number;
+  productName: string;
   quantity: number;
   unitPrice: number;
   subtotal: number;

@@ -51,6 +51,7 @@ namespace LojaVirtual.Controllers
 
             var order = await _context.Orders
                 .Include(order => order.Items)
+                .ThenInclude(item => item.Product)
                 .Include(order => order.PaymentAttempts)
                 .Include(order => order.Shipment)
                 .FirstOrDefaultAsync(m => m.Id == id);
