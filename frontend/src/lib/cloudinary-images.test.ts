@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error Node's native TypeScript runner requires the explicit extension.
 import { getCloudinaryImageSrcSet, getCloudinaryImageUrl } from "./cloudinary-images.ts";
 
 const original = "https://res.cloudinary.com/vnrcuol7/image/upload/v1794092093/angel-acessorios/products/heart.jpg";

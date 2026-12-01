@@ -5,6 +5,8 @@
     var subtotal = Model.Items.Sum(item => item.UnitPrice * item.Quantity);
     var hasNextStatus = OrderStatusWorkflow.TryGetNextStatus(Model.Status, out var nextStatus);
     var paymentStatus = Model.PaymentAttempts.OrderByDescending(item => item.AttemptNumber).Select(item => item.Status).FirstOrDefault() ?? "Sem pagamento registrado";
+    var addressLine = string.Join(", ", new[] { Model.Address, Model.AddressNumber }.Where(value => !string.IsNullOrWhiteSpace(value)));
+    var neighborhoodLine = string.Join(" - ", new[] { Model.Neighborhood, Model.City, Model.State }.Where(value => !string.IsNullOrWhiteSpace(value)));
 }
 
 <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-4">
@@ -35,5 +37,5 @@
             <form asp-action="TrackShipment" method="post">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-outline-dark btn-sm" type="submit">Atualizar rastreio</button></form>
         </div></div>
     </div>
-    <div class="col-lg-4"><div class="admin-panel p-4 mb-4"><h3 class="admin-section-title mb-3">Cliente</h3><p class="mb-2"><strong>@Model.CustomerName</strong></p><p class="text-secondary small mb-1">@Model.Email</p><p class="text-secondary small mb-0">@Model.Phone</p></div><div class="admin-panel p-4"><h3 class="admin-section-title mb-3">Entrega</h3><p class="mb-1">@Model.Address</p><p class="text-secondary mb-0">CEP: @Model.ZipCode</p></div></div>
+    <div class="col-lg-4"><div class="admin-panel p-4 mb-4"><h3 class="admin-section-title mb-3">Cliente</h3><p class="mb-2"><strong>@Model.CustomerName</strong></p><p class="text-secondary small mb-1">@Model.Email</p><p class="text-secondary small mb-0">@Model.Phone</p></div><div class="admin-panel p-4"><h3 class="admin-section-title mb-3">Entrega</h3><p class="mb-1">@addressLine</p>@if (!string.IsNullOrWhiteSpace(Model.AddressComplement)) { <p class="mb-1">Complemento: @Model.AddressComplement</p> }<p class="mb-1">@neighborhoodLine</p><p class="text-secondary mb-0">CEP: @Model.ZipCode</p></div></div>
 </div>

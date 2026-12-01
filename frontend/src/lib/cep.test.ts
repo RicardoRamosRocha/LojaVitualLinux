@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error Node's native TypeScript runner requires the explicit extension.
 import { formatCep, normalizeCep } from "./cep.ts";
 
 test("normalizes CEP to eight digits", () => {
@@ -19,7 +18,6 @@ test("looks up and normalizes a ViaCEP response", async () => {
   }), { status: 200, headers: { "content-type": "application/json" } });
 
   try {
-    // @ts-expect-error Node's native TypeScript runner requires the explicit extension.
     const { lookupCep } = await import("./cep.ts");
     assert.deepEqual(await lookupCep("01310-100"), {
       street: "Avenida Paulista",
@@ -37,7 +35,6 @@ test("rejects a CEP that ViaCEP cannot find", async () => {
   globalThis.fetch = async () => new Response(JSON.stringify({ erro: true }), { status: 200 });
 
   try {
-    // @ts-expect-error Node's native TypeScript runner requires the explicit extension.
     const { CepLookupError, lookupCep } = await import("./cep.ts");
     await assert.rejects(() => lookupCep("99999-999"), (error: unknown) =>
       error instanceof CepLookupError && error.kind === "not_found");

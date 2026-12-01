@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error Node's native TypeScript runner requires the explicit extension.
 import { clampGalleryZoom, getGalleryIndex } from "./gallery-navigation.ts";
 
 test("navega em ciclo entre as imagens", () => {

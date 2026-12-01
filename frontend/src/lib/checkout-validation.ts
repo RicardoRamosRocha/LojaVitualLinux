@@ -1,7 +1,10 @@
+import { isValidBrazilianDocument } from "./brazilian-document.ts";
+
 export type CheckoutValidationInput = {
   customerName: string;
   email: string;
   phone: string;
+  recipientDocument: string;
   zipCode: string;
   address: string;
   number: string;
@@ -18,6 +21,7 @@ export function validateCheckout(input: CheckoutValidationInput): CheckoutValida
   if (!input.customerName.trim()) errors.customerName = "Informe seu nome completo.";
   if (!input.email.trim()) errors.email = "Informe seu e-mail.";
   if (!input.phone.trim()) errors.phone = "Informe seu telefone.";
+  if (!isValidBrazilianDocument(input.recipientDocument)) errors.recipientDocument = "Informe um CPF ou CNPJ válido.";
 
   if (input.requiresAddress) {
     if (!/^\d{5}-?\d{3}$/.test(input.zipCode.trim())) errors.cep = "Informe um CEP válido com 8 dígitos.";

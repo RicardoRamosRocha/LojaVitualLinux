@@ -6,6 +6,7 @@ using System.Text.Json;
 using LojaVirtual.Data;
 using LojaVirtual.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
 namespace LojaVirtual.Services;
@@ -38,14 +39,24 @@ public sealed class MelhorEnvioAccessTokenProvider : IMelhorEnvioAccessTokenProv
     private readonly HttpClient _http;
     private readonly IMelhorEnvioTokenStore _store;
     private readonly ShippingOptions _options;
+    private readonly bool _preferConfiguredAccessToken;
     private readonly SemaphoreSlim _lock = new(1, 1);
-    public MelhorEnvioAccessTokenProvider(HttpClient http, IMelhorEnvioTokenStore store, IOptions<ShippingOptions> options)
-    { _http = http; _store = store; _options = options.Value; }
+    public MelhorEnvioAccessTokenProvider(HttpClient http, IMelhorEnvioTokenStore store, IOptions<ShippingOptions> options, IHostEnvironment environment)
+    {
+        _http = http;
+        _store = store;
+        _options = options.Value;
+        _preferConfiguredAccessToken = environment.IsDevelopment()
+            && Uri.TryCreate(_options.BaseUrl, UriKind.Absolute, out var baseUri)
+            && string.Equals(baseUri.Host, "sandbox.melhorenvio.com.br", StringComparison.OrdinalIgnoreCase);
+    }
     public async Task<string> GetAsync(CancellationToken ct = default)
     {
         await _lock.WaitAsync(ct);
         try
         {
+            if (_preferConfiguredAccessToken && !string.IsNullOrWhiteSpace(_options.AccessToken))
+                return _options.AccessToken;
             var stored = await _store.GetAsync(ct);
             if (stored is not null && (stored.ExpiresAtUtc is null || stored.ExpiresAtUtc > DateTimeOffset.UtcNow.AddMinutes(1))) return stored.AccessToken;
             var refresh = stored?.RefreshToken ?? _options.RefreshToken;
@@ -75,6 +86,7 @@ public sealed class MelhorEnvioAccessTokenProvider : IMelhorEnvioAccessTokenProv
 
 public sealed class MelhorEnvioShipmentService : IMelhorEnvioShipmentService
 {
+    private const int MelhorEnvioDestinationAddressMaxLength = 64;
     private static readonly ConcurrentDictionary<int, SemaphoreSlim> Locks = new();
     private readonly HttpClient _http;
     private readonly IDbContextFactory<AppDbContext> _factory;
@@ -130,6 +142,10 @@ public sealed class MelhorEnvioShipmentService : IMelhorEnvioShipmentService
             string.IsNullOrWhiteSpace(order.AddressNumber) || string.IsNullOrWhiteSpace(order.Neighborhood) ||
             string.IsNullOrWhiteSpace(order.City) || string.IsNullOrWhiteSpace(order.State))
             throw new ShippingOperationException("incomplete_address", "O endereço estruturado do pedido está incompleto.", 422);
+        if (!BrazilianDocumentValidator.IsValid(order.RecipientDocument))
+            throw new ShippingOperationException("recipient_document_missing", "O CPF ou CNPJ do destinatário está ausente ou inválido.", 422);
+        if (order.Address.Trim().Length > MelhorEnvioDestinationAddressMaxLength)
+            throw new ShippingOperationException("destination_address_too_long", "O endereço de destino deve ter no máximo 64 caracteres. Separe número, bairro e complemento nos campos próprios.", 422);
         var shipment = order.Shipment ?? new OrderShipment { OrderId = orderId, Order = order, IdempotencyKey = $"angel-shipment-{orderId}" };
         if (order.Shipment is null) { db.OrderShipments.Add(shipment); await db.SaveChangesAsync(ct); }
         return shipment;
@@ -144,22 +160,24 @@ public sealed class MelhorEnvioShipmentService : IMelhorEnvioShipmentService
         var order = shipment.Order;
         var package = _options.StandardPackage;
         ValidateSender(package);
-        var body = new
+        var body = new Dictionary<string, object?>
         {
-            service = int.TryParse(order.ShippingServiceId, out var serviceId) ? serviceId : 0,
-            from = new { name = _options.Sender.Name, email = _options.Sender.Email, phone = _options.Sender.Phone,
+            ["service"] = int.TryParse(order.ShippingServiceId, out var serviceId) ? serviceId : 0,
+            ["from"] = new { name = _options.Sender.Name, email = _options.Sender.Email, phone = _options.Sender.Phone,
                 document = _options.Sender.Document, company_document = _options.Sender.CompanyDocument,
                 state_register = _options.Sender.StateRegister, economic_activity_code = _options.Sender.EconomicActivityCode,
                 address = _options.Sender.Address, complement = _options.Sender.Complement, number = _options.Sender.Number,
                 district = _options.Sender.District, city = _options.Sender.City, state_abbr = _options.Sender.State,
-                postal_code = _options.Sender.PostalCode },
-            to = new { name = order.CustomerName, email = order.Email, phone = order.Phone,
+                postal_code = _options.Sender.PostalCode, country_id = "BR" },
+            ["to"] = new { name = order.CustomerName, email = order.Email, phone = order.Phone, document = order.RecipientDocument,
                 address = order.Address, complement = order.AddressComplement ?? "", number = order.AddressNumber,
-                district = order.Neighborhood, city = order.City, state_abbr = order.State, postal_code = Digits(order.ZipCode) },
-            products = order.Items.Select(x => new { name = x.Product.Name, quantity = x.Quantity, unitary_value = x.UnitPrice }).ToArray(),
-            volumes = new[] { new { height = package.HeightCm, width = package.WidthCm, length = package.LengthCm,
-                weight = package.WeightKg, insurance_value = order.Items.Sum(x => x.UnitPrice * x.Quantity) } },
-            options = new { platform = "Angel Acessórios", tags = new[] { new { tag = $"Pedido {order.Id}", url = (string?)null } }, receipt = false, own_hand = false }
+                district = order.Neighborhood, city = order.City, state_abbr = order.State, postal_code = Digits(order.ZipCode), country_id = "BR" },
+            ["products"] = order.Items.Select(x => new { name = x.Product.Name, quantity = x.Quantity, unitary_value = x.UnitPrice }).ToArray(),
+            ["volumes"] = new[] { new { height = package.HeightCm, width = package.WidthCm, length = package.LengthCm,
+                weight = package.WeightKg } },
+            ["options"] = new { platform = "Angel Acessórios", tags = new[] { new { tag = $"Pedido {order.Id}", url = (string?)null } },
+                receipt = false, own_hand = false, non_commercial = true,
+                insurance_value = order.Items.Sum(x => x.UnitPrice * x.Quantity) }
         };
         using var response = await SendAsync(HttpMethod.Post, "/api/v2/me/cart", body, ct, indeterminate: true);
         using var json = await ReadJsonAsync(response, ct);
@@ -225,7 +243,18 @@ public sealed class MelhorEnvioShipmentService : IMelhorEnvioShipmentService
         try
         {
             var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
-            if (!response.IsSuccessStatusCode) { response.Dispose(); throw new ShippingOperationException("provider_error", "O Melhor Envio rejeitou a operação.", (int)response.StatusCode); }
+            if (!response.IsSuccessStatusCode)
+            {
+                var providerBody = await response.Content.ReadAsStringAsync(ct);
+                var providerMessage = ExtractProviderMessage(providerBody);
+                _logger.LogWarning(
+                    "Melhor Envio rejeitou a operação. Endpoint={Endpoint}; ProviderStatusCode={ProviderStatusCode}; ProviderMessage={ProviderMessage}",
+                    path,
+                    (int)response.StatusCode,
+                    providerMessage);
+                response.Dispose();
+                throw new ShippingOperationException("provider_error", "O Melhor Envio rejeitou a operação.", (int)response.StatusCode);
+            }
             return response;
         }
         catch (OperationCanceledException ex) when (!ct.IsCancellationRequested) { throw new ShippingOperationException("provider_timeout", "A operação do Melhor Envio expirou; reconciliação necessária.", 504, indeterminate, ex); }
@@ -241,4 +270,20 @@ public sealed class MelhorEnvioShipmentService : IMelhorEnvioShipmentService
     private static string Digits(string value) => new(value.Where(char.IsDigit).ToArray());
     private static string? FindString(JsonElement e, params string[] names) { foreach (var n in names) if (e.TryGetProperty(n, out var p) && p.ValueKind == JsonValueKind.String) return p.GetString(); return null; }
     private static decimal? FindDecimal(JsonElement e, params string[] names) { foreach (var n in names) if (e.TryGetProperty(n, out var p) && decimal.TryParse(p.ToString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var v)) return v; return null; }
+    private static string ExtractProviderMessage(string body)
+    {
+        try
+        {
+            using var json = JsonDocument.Parse(body);
+            foreach (var name in new[] { "message", "error_description", "error" })
+            {
+                if (!json.RootElement.TryGetProperty(name, out var value)) continue;
+                var message = value.ValueKind == JsonValueKind.String ? value.GetString() : value.ToString();
+                if (!string.IsNullOrWhiteSpace(message)) return message.Length <= 300 ? message : message[..300];
+            }
+        }
+        catch (JsonException) { }
+
+        return "Resposta de erro sem mensagem JSON.";
+    }
 }

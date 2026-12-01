@@ -6,6 +6,7 @@ export type CreateOrderRequest = {
   customerName: string;
   email: string;
   phone: string;
+  recipientDocument: string;
   zipCode?: string;
   address?: string;
   addressNumber?: string;
@@ -35,6 +36,13 @@ export type OrderResponse = {
   id: number;
   status: string;
   createdAt?: string;
+  address?: string;
+  addressNumber?: string;
+  addressComplement?: string;
+  neighborhood?: string;
+  city?: string;
+  state?: string;
+  zipCode?: string;
   shippingMethod?: string;
   subtotal: number;
   shippingCost: number;

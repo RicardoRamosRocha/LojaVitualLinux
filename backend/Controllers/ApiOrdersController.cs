@@ -20,6 +20,7 @@ namespace LojaVirtual.Controllers;
 [Route("api/orders")]
 public sealed class ApiOrdersController : ControllerBase
 {
+    private const int MelhorEnvioDestinationAddressMaxLength = 64;
     private const string CartSessionKey = "api_cart";
     private const string PendingStatus = "Pendente";
     private const string ShippingQuoteSessionKey = "shipping_quote";
@@ -73,6 +74,7 @@ public sealed class ApiOrdersController : ControllerBase
         var orderIds = access.Select(item => item.Credential.OrderId).Distinct().ToArray();
         var orders = await _context.Orders
             .Include(order => order.Items)
+            .ThenInclude(item => item.Product)
             .Include(order => order.PaymentAttempts)
             .Where(order => orderIds.Contains(order.Id))
             .ToDictionaryAsync(order => order.Id, cancellationToken);
@@ -315,6 +317,7 @@ public sealed class ApiOrdersController : ControllerBase
             CustomerName = request.CustomerName.Trim(),
             Email = request.Email.Trim(),
             Phone = request.Phone.Trim(),
+            RecipientDocument = BrazilianDocumentValidator.Normalize(request.RecipientDocument),
             Address = request.Address?.Trim() ?? string.Empty,
             ZipCode = request.ZipCode?.Trim() ?? string.Empty,
             AddressNumber = request.AddressNumber?.Trim(),
@@ -528,6 +531,7 @@ public sealed class ApiOrdersController : ControllerBase
             CustomerName = request.CustomerName.Trim(),
             Email = request.Email.Trim().ToLowerInvariant(),
             Phone = request.Phone.Trim(),
+            RecipientDocument = BrazilianDocumentValidator.Normalize(request.RecipientDocument),
             ZipCode = request.ZipCode?.Trim() ?? string.Empty,
             Address = request.Address?.Trim() ?? string.Empty,
             AddressNumber = request.AddressNumber?.Trim() ?? string.Empty,
@@ -563,6 +567,13 @@ public sealed class ApiOrdersController : ControllerBase
             Id = order.Id,
             Status = order.Status,
             CreatedAt = order.CreatedAt,
+            Address = order.Address,
+            AddressNumber = order.AddressNumber,
+            AddressComplement = order.AddressComplement,
+            Neighborhood = order.Neighborhood,
+            City = order.City,
+            State = order.State,
+            ZipCode = order.ZipCode,
             ShippingMethod = order.ShippingMethod,
             ShippingProvider = order.ShippingProvider,
             ShippingServiceId = order.ShippingServiceId,
@@ -694,6 +705,16 @@ public sealed class ApiOrdersController : ControllerBase
             return ApiOrderError.MissingDeliveryAddress();
         }
 
+        if (!BrazilianDocumentValidator.IsValid(request.RecipientDocument))
+        {
+            return ApiOrderError.InvalidRecipientDocument();
+        }
+
+        if (requiresDeliveryAddress && request.Address!.Trim().Length > MelhorEnvioDestinationAddressMaxLength)
+        {
+            return ApiOrderError.DestinationAddressTooLong();
+        }
+
         if (requiresDeliveryAddress && !IsValidPostalCode(request.ZipCode))
         {
             return ApiOrderError.InvalidZipCode();
@@ -723,6 +744,9 @@ public sealed class CreateApiOrderRequest
 
     [Required, StringLength(30, MinimumLength = 8)]
     public string Phone { get; set; } = string.Empty;
+
+    [Required, StringLength(18, MinimumLength = 11)]
+    public string RecipientDocument { get; set; } = string.Empty;
 
     [StringLength(20)]
     public string? ZipCode { get; set; }
@@ -780,6 +804,13 @@ public sealed class ApiOrderResponse
     public int Id { get; init; }
     public string Status { get; init; } = string.Empty;
     public DateTime CreatedAt { get; init; }
+    public string Address { get; init; } = string.Empty;
+    public string? AddressNumber { get; init; }
+    public string? AddressComplement { get; init; }
+    public string? Neighborhood { get; init; }
+    public string? City { get; init; }
+    public string? State { get; init; }
+    public string ZipCode { get; init; } = string.Empty;
     public string ShippingMethod { get; init; } = string.Empty;
     public string? ShippingProvider { get; init; }
     public string? ShippingServiceId { get; init; }
@@ -892,10 +923,22 @@ public sealed class ApiOrderError
         Message = "Endereço e CEP são obrigatórios para entrega."
     };
 
+    public static ApiOrderError DestinationAddressTooLong() => new()
+    {
+        Code = "destination_address_too_long",
+        Message = "O endereço de destino deve ter no máximo 64 caracteres. Separe número, bairro e complemento nos campos próprios."
+    };
+
     public static ApiOrderError InvalidZipCode() => new()
     {
         Code = "invalid_zip_code",
         Message = "Informe um CEP brasileiro válido com 8 dígitos."
+    };
+
+    public static ApiOrderError InvalidRecipientDocument() => new()
+    {
+        Code = "invalid_recipient_document",
+        Message = "Informe um CPF ou CNPJ válido do destinatário."
     };
 
     public static ApiOrderError RealShippingDisabled() => new()

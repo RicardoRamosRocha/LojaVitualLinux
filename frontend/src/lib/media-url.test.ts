@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error Node's native TypeScript runner requires the explicit extension.
 import { resolveMediaUrl } from "./media-url.ts";
 
 test("preserves HTTPS Cloudinary URLs", () => {

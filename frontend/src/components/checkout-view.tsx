@@ -12,15 +12,17 @@ import { fetchAuthorizedOrders } from "@/lib/order-tracking-client";
 import type { CreateOrderRequest, OrderQuoteResponse, OrderResponse, ShippingMethod, ShippingOption } from "@/lib/order-types";
 import { formatCep, lookupCep } from "@/lib/cep";
 import { validateCheckout, type CheckoutValidationErrors } from "@/lib/checkout-validation";
+import { formatOrderAddress, maxProviderAddressLength } from "@/lib/checkout-address";
+import { maskBrazilianDocument, normalizeBrazilianDocument } from "@/lib/brazilian-document";
 
 const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const checkoutStorageKey = "angel-checkout-order-v1";
-const maxBackendAddressLength = 240;
 
 type CheckoutForm = {
   customerName: string;
   email: string;
   phone: string;
+  recipientDocument: string;
   zipCode: string;
   address: string;
   number: string;
@@ -32,7 +34,7 @@ type CheckoutForm = {
 };
 
 const initialForm: CheckoutForm = {
-  customerName: "", email: "", phone: "", zipCode: "", address: "", number: "",
+  customerName: "", email: "", phone: "", recipientDocument: "", zipCode: "", address: "", number: "",
   complement: "", neighborhood: "", city: "", state: "", shippingMethod: "PAC",
 };
 
@@ -257,18 +259,14 @@ export function CheckoutView() {
       setIdempotencyKey(key);
       sessionStorage.setItem(checkoutStorageKey, JSON.stringify({ key }));
 
-      const addressParts = requiresAddress ? [
-        `${form.address.trim()}, ${form.number.trim()}`,
-        form.complement.trim(), form.neighborhood.trim(),
-        `${form.city.trim()} - ${form.state.trim().toUpperCase()}`,
-      ].filter(Boolean) : [];
-      const formattedAddress = addressParts.join(" | ");
-      if (formattedAddress.length > maxBackendAddressLength) {
-        setOrderError("O endereço completo deve ter no máximo 240 caracteres. Reduza os detalhes do endereço e tente novamente.");
+      const formattedAddress = requiresAddress ? formatOrderAddress(form.address) : "";
+      if (requiresAddress && formattedAddress.length > maxProviderAddressLength) {
+        setOrderError("O logradouro deve ter no máximo 64 caracteres. Reduza apenas o nome da rua e tente novamente.");
         return;
       }
       const request: CreateOrderRequest = {
         customerName: form.customerName.trim(), email: form.email.trim(), phone: form.phone.trim(),
+        recipientDocument: normalizeBrazilianDocument(form.recipientDocument),
         zipCode: form.zipCode.trim(), address: formattedAddress,
         addressNumber: requiresAddress ? form.number.trim() : undefined,
         addressComplement: requiresAddress ? form.complement.trim() : undefined,
@@ -335,6 +333,7 @@ export function CheckoutView() {
               <label htmlFor="checkout-name">Nome completo<input id="checkout-name" required minLength={2} maxLength={120} value={form.customerName} onChange={(event) => updateField("customerName", event.target.value)} autoComplete="name" aria-invalid={Boolean(fieldErrors.customerName)} aria-describedby={fieldErrors.customerName ? "checkout-name-error" : undefined} />{fieldErrors.customerName && <span id="checkout-name-error" className="checkout-field-error" role="alert">{fieldErrors.customerName}</span>}</label>
               <label htmlFor="checkout-email">E-mail<input id="checkout-email" required type="email" maxLength={180} value={form.email} onChange={(event) => updateField("email", event.target.value)} autoComplete="email" inputMode="email" aria-invalid={Boolean(fieldErrors.email)} aria-describedby={fieldErrors.email ? "checkout-email-error" : undefined} />{fieldErrors.email && <span id="checkout-email-error" className="checkout-field-error" role="alert">{fieldErrors.email}</span>}</label>
               <label htmlFor="checkout-phone">Telefone<input id="checkout-phone" required type="tel" minLength={8} maxLength={30} value={form.phone} onChange={(event) => updateField("phone", event.target.value)} autoComplete="tel" inputMode="tel" aria-invalid={Boolean(fieldErrors.phone)} aria-describedby={fieldErrors.phone ? "checkout-phone-error" : undefined} />{fieldErrors.phone && <span id="checkout-phone-error" className="checkout-field-error" role="alert">{fieldErrors.phone}</span>}</label>
+              <label htmlFor="checkout-recipient-document">CPF ou CNPJ<input id="checkout-recipient-document" required maxLength={18} value={form.recipientDocument} onChange={(event) => updateField("recipientDocument", maskBrazilianDocument(event.target.value))} autoComplete="off" inputMode="numeric" aria-invalid={Boolean(fieldErrors.recipientDocument)} aria-describedby={fieldErrors.recipientDocument ? "checkout-recipient-document-error" : undefined} />{fieldErrors.recipientDocument && <span id="checkout-recipient-document-error" className="checkout-field-error" role="alert">{fieldErrors.recipientDocument}</span>}</label>
               <label htmlFor="checkout-shipping">Modalidade<select id="checkout-shipping" value={form.shippingMethod} onChange={(event) => updateField("shippingMethod", event.target.value as ShippingMethod)}><option value="RETIRADA">Retirada gratuita</option>{!quote && <option value="PAC">Entrega — informe o CEP</option>}{quote?.options.filter((option) => option.serviceId !== "RETIRADA").map((option) => <option key={option.serviceId} value={option.serviceId}>{option.providerName ? `${option.providerName} — ` : ""}{option.serviceName}{option.deliveryTimeDays ? ` — ${option.deliveryTimeDays} dias úteis` : ""}</option>)}</select></label>
               <label htmlFor="checkout-cep">CEP<input id="checkout-cep" required={requiresAddress} maxLength={9} value={form.zipCode} onChange={(event) => updateField("zipCode", event.target.value)} autoComplete="postal-code" inputMode="numeric" aria-invalid={Boolean(fieldErrors.cep)} aria-describedby={fieldErrors.cep ? "checkout-cep-error" : "checkout-cep-status"} />{cepStatus === "loading" && <span id="checkout-cep-status" className="checkout-field-note" role="status">Consultando endereço…</span>}{cepStatus === "success" && <span id="checkout-cep-status" className="checkout-field-note" role="status">Endereço preenchido. Confira e corrija se necessário.</span>}{fieldErrors.cep && <span id="checkout-cep-error" className="checkout-field-error" role="alert">{fieldErrors.cep}</span>}</label>
               <label htmlFor="checkout-address">Endereço<input id="checkout-address" required={requiresAddress} maxLength={120} value={form.address} onChange={(event) => updateField("address", event.target.value)} autoComplete="address-line1" aria-invalid={Boolean(fieldErrors.address)} aria-describedby={fieldErrors.address ? "checkout-address-error" : undefined} />{fieldErrors.address && <span id="checkout-address-error" className="checkout-field-error" role="alert">{fieldErrors.address}</span>}</label>

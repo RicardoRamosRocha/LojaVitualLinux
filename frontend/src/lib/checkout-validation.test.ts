@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error Node's native TypeScript runner requires the explicit extension.
 import { validateCheckout } from "./checkout-validation.ts";
 
 const customer = {
   customerName: "Ana Silva",
   email: "ana@example.com",
   phone: "11999999999",
+  recipientDocument: "04534914644",
 };
 
 test("requires the complete delivery address", () => {

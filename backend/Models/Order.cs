@@ -10,6 +10,9 @@ namespace LojaVirtual.Models
 
         public string Phone { get; set; } = "";
 
+        // Stored as digits only so leading zeroes are preserved.
+        public string? RecipientDocument { get; set; }
+
         public string Address { get; set; } = "";
 
         public decimal Total { get; set; }
